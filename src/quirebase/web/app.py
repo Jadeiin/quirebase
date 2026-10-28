@@ -147,8 +147,12 @@ def _documentation_endpoint(render: Callable[[str], str]) -> Callable[[Request],
 def create_app(*, mcp_session_factory: SessionFactory = AsyncSessionLocal) -> FastAPI:
     initialize_authorization()
     settings = get_settings()
-    frontend_directory = _frontend_directory()
-    frontend_csp = _frontend_content_security_policy(frontend_directory)
+    frontend_directory = _frontend_directory() if settings.serve_frontend else None
+    frontend_csp = (
+        _frontend_content_security_policy(frontend_directory)
+        if frontend_directory is not None
+        else None
+    )
     app = FastAPI(title="Quirebase", version=__version__, docs_url=None, redoc_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_host_list)
 
@@ -234,12 +238,13 @@ def create_app(*, mcp_session_factory: SessionFactory = AsyncSessionLocal) -> Fa
         raise HTTPException(status_code=404, detail="not found")
 
     app.mount("/mcp", mcp_http.app, name="mcp")
-    app.frontend(
-        "/",
-        directory=frontend_directory,
-        fallback="index.html",
-        check_dir="auto",
-    )
+    if frontend_directory is not None:
+        app.frontend(
+            "/",
+            directory=frontend_directory,
+            fallback="index.html",
+            check_dir="auto",
+        )
 
     return app
 

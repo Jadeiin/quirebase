@@ -18,8 +18,10 @@ mapper-order knowledge local to persistence while capability modules own busines
 - Horizontal `models/schemas/services/providers` layering was rejected because
   common feature changes would still require traversal across many shallow
   Modules.
-- Separately deploying frontend and backend servers was rejected because it adds
-  an operational boundary without resolving transaction and permission coupling.
+- Separate frontend business servers were rejected because they add an operational boundary
+  without resolving transaction and permission coupling. [ADR 0017](0017-independent-static-delivery-and-container-layers.md)
+  subsequently separates static container delivery to reuse deployment layers, while keeping
+  business operations in the Python application.
 - Long-term legacy import shims were rejected because the project has no
   published plugin ABI and the shims would become shallow Modules.
 

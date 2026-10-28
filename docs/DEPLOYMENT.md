@@ -46,10 +46,62 @@ license separately.
 Use a reverse proxy for TLS and request-size limits. Set `QUIREBASE_EXTERNAL_ORIGIN` to the exact
 public origin, including scheme and any non-default port, so Login Session mutations validate the
 browser's `Origin` against the proxy-facing address rather than the container address. Do not expose
-Uvicorn directly to the public internet. The bundled Compose deployment publishes its web port on
+Uvicorn directly to the public internet. The bundled Compose deployment publishes its frontend gateway on
 loopback (`QUIREBASE_BIND_ADDRESS`, default `127.0.0.1`); set a host IP or `0.0.0.0` only when the
 reverse proxy cannot reach loopback. Preserve the application data directory independently from the
 installed wheel.
+
+## Container images and layer reuse
+
+Compose runs `frontend` (static UI and same-origin gateway), `web` (API/MCP), `worker`, `migrate`
+and PostgreSQL. Only `frontend` publishes `QUIREBASE_PORT` on the configured loopback address;
+point the outer TLS proxy at that same address and port. The API port is private. The gateway
+forwards API, MCP, documentation and health paths unchanged and serves the static SPA separately.
+It receives no database credentials or object-store volume. The loopback-only gateway trusts
+private proxy hops by default to preserve the outer HTTPS scheme and original client IP chain.
+Set `QUIREBASE_TRUSTED_PROXIES` to the outer proxy's exact IPs/CIDRs as seen from the frontend
+container when the gateway is reachable by other private clients, or when the proxy has public
+source addresses. This setting is separate from the API/MCP browser Origin rules.
+
+The published images are `ghcr.io/jadeiin/quirebase:<tag>` for API/worker/migrations and
+`ghcr.io/jadeiin/quirebase-frontend:<tag>` for static delivery. `QUIREBASE_IMAGE_TAG` selects
+the same release for both. To build the checkout and start it locally:
+
+```sh
+make docker-env
+make docker-build
+make docker-up
+make docker-admin
+```
+
+For published releases, set an explicit release tag in `.env.docker`, then use `make docker-pull`
+and follow the upgrade procedure below before starting it. The external proxy target and data
+volumes are unchanged from the prior Compose layout, but the public port now belongs to
+`frontend`; remove old service-specific port overrides that expose `web` directly.
+
+The backend image separates OS tools, `/opt/venv` third-party dependencies and `/opt/application`
+workspace wheels. The dependency requirements export includes hashes and excludes workspace
+packages and annotations, so a workspace version bump alone need not replace the large dependency
+layer. UI-only changes do not enter the backend build; Python-only changes replace its final
+application layer. Docker downloads only missing content layers on a host that retains its image
+cache. Updating Python, OS tools or actual dependencies still requires their changed layers;
+there is no claim that every release downloads zero dependencies. Build caches and retained
+images must be kept for reuse, and an initial switch to this layout requires its new layers once.
+
+Build individual images with `docker build --target backend -t quirebase:local .` and
+`docker build --target frontend -t quirebase-frontend:local .`. Docker CI builds both targets,
+checks the real gateway, and runs `python3 scripts/check-image-layers.py quirebase:smoke` against
+the smoke backend to verify that UI changes preserve its image ID and Python changes preserve
+every layer except the final application layer. Image publication has separate backend/frontend
+build-cache scopes.
+
+For a custom static host, keep the frontend and API under one public origin using a reverse
+proxy and set `QUIREBASE_SERVE_FRONTEND=false` on the Python process. Build a backend wheel with
+`QUIREBASE_BUILD_FRONTEND=false uv build --wheel`; the standard wheel build still bundles the UI.
+The static host must supply matching CSP and cache behavior, serve missing assets as 404, and
+preserve API/MCP/documentation routing. `docker/Caddyfile` and the build-time
+`frontend/scripts/export-csp.ts` implement these policies for the supplied gateway. Keep matching
+frontend/backend release versions; a static-only deployment change does not prove API compatibility.
 
 ## Workers and recovery
 
@@ -187,4 +239,9 @@ Install matching Quirebase, Inquiro and Excerpo versions. Follow the target rele
 instructions; an alpha release may require recreating the database and reimporting content.
 `quirebase init-db` applies the installed migration chain and initializes workflow storage.
 Run `quirebase doctor` before restarting web and workers. Source checkouts also require a new
-frontend build as described above.
+frontend build as described above when using bundled delivery. For Compose, stop `frontend` as
+well during a coordinated application upgrade, pull both matching image tags, run the one-shot
+`migrate` service and `quirebase doctor`, then start the stack. Replacing frontend resources does
+not require a database migration when API/worker code and schema are unchanged. Long-open tabs
+can still reference old hashed chunks; use a controlled reload for coordinated alpha upgrades,
+and retain prior static resources at a custom host when uninterrupted old tabs are required.

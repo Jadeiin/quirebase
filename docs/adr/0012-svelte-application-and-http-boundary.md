@@ -39,8 +39,9 @@ integration and delivery constraints are defined in the
 
 ## Consequences
 
-- One service and release artifact contain the complete application; frontend builds must precede
-  Python wheel or container construction.
+- Regular Python wheels contain the complete application and require a prior frontend build.
+  [ADR 0017](0017-independent-static-delivery-and-container-layers.md) revises container delivery:
+  a static gateway and an API/worker image release together, with independent dependency layers.
 - An explicit Authorization header selects Bearer authentication without cookie fallback. Unsafe
   cookie-authenticated requests require the configured same-origin check; browsers keep HTTP-only
   Login Session cookies rather than storing API Tokens.

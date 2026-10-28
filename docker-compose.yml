@@ -1,4 +1,4 @@
-# Quirebase deployment: PostgreSQL + web + worker.
+# Quirebase deployment: static frontend + API + PostgreSQL + worker.
 #
 #   make docker-env      # creates .env.docker with a generated POSTGRES_PASSWORD
 #   make docker-up       # or: docker compose --env-file .env.docker up --detach
@@ -16,6 +16,7 @@ x-quirebase: &quirebase
   image: ghcr.io/jadeiin/quirebase:${QUIREBASE_IMAGE_TAG:-latest}
   build:
     context: .
+    target: backend
   restart: unless-stopped
   init: true
   env_file:
@@ -29,10 +30,35 @@ x-quirebase: &quirebase
     QUIREBASE_DATA_DIR: /data
     QUIREBASE_ALLOWED_HOSTS: ${QUIREBASE_ALLOWED_HOSTS:-localhost,127.0.0.1}
     QUIREBASE_SECURE_COOKIES: ${QUIREBASE_SECURE_COOKIES:-false}
+    QUIREBASE_SERVE_FRONTEND: "false"
+    # Only the private frontend gateway reaches Uvicorn; no API port is published.
+    FORWARDED_ALLOW_IPS: "*"
   volumes:
     - quirebase-data:/data
 
 services:
+  frontend:
+    image: ghcr.io/jadeiin/quirebase-frontend:${QUIREBASE_IMAGE_TAG:-latest}
+    build:
+      context: .
+      target: frontend
+    restart: unless-stopped
+    init: true
+    environment:
+      QUIREBASE_TRUSTED_PROXIES: ${QUIREBASE_TRUSTED_PROXIES:-private_ranges}
+    # Publish only the same-origin UI/API gateway. Terminate TLS in front of it.
+    ports:
+      - "${QUIREBASE_BIND_ADDRESS:-127.0.0.1}:${QUIREBASE_PORT:-9060}:8080"
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/index.html"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    stop_grace_period: 30s
+
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
@@ -63,10 +89,6 @@ services:
   web:
     <<: *quirebase
     command: ["quirebase", "serve", "--host", "0.0.0.0", "--port", "9060"]
-    # Publish on loopback by default; set QUIREBASE_BIND_ADDRESS to a host IP (or
-    # 0.0.0.0) only when a reverse proxy or load balancer cannot reach 127.0.0.1.
-    ports:
-      - "${QUIREBASE_BIND_ADDRESS:-127.0.0.1}:${QUIREBASE_PORT:-9060}:9060"
     depends_on:
       postgres:
         condition: service_healthy

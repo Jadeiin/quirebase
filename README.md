@@ -51,6 +51,14 @@ For PostgreSQL, install the `postgres` extra and set a libpq database URL, for e
 QUIREBASE_DATABASE_URL=postgresql://quirebase:password@localhost/quirebase uv run quirebase serve
 ```
 
+## Containers
+
+Run `make docker-env`, `make docker-build`, `make docker-up`, then `make docker-admin`.
+Compose serves the static frontend through its gateway at <http://127.0.0.1:9060> and keeps
+API and worker processes private. Frontend and backend images release together; large Python
+dependency layers are separate from frequently changing application code, allowing Docker to
+reuse them on updates. See [deployment and image-layer details](docs/DEPLOYMENT.md#container-images-and-layer-reuse).
+
 ## Programmatic access
 
 Quirebase exposes authenticated library, project, document-metadata, annotation, tag, discussion,

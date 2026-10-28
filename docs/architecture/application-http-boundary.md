@@ -6,10 +6,11 @@ This specification expands the [static application and shared HTTP API](../adr/0
 ## Application and protocol contract
 
 Quirebase uses a Svelte 5 and TypeScript application built by SvelteKit with the static adapter.
-FastAPI's `app.frontend()` serves `frontend/build` and its immutable assets as low-priority
-routes. The build remains outside the Python source tree and Hatch includes it as wheel data for
-releases. FastAPI serves the complete production application, including deep links through the
-static SPA fallback.
+Regular Python wheels include `frontend/build` as wheel data outside the Python source tree;
+FastAPI's `app.frontend()` serves those assets and the static SPA fallback as low-priority routes.
+Container deployments use a separate static gateway and an API-only FastAPI process, following
+[ADR 0017](../adr/0017-independent-static-delivery-and-container-layers.md). Both forms expose the
+same browser origin, routes and authentication contract.
 
 The Svelte application uses TanStack Svelte Query for remote state, Svelte runes for local UI
 state, and URL parameters for shareable state. Skeleton 5 is the sole general-purpose design
@@ -373,7 +374,33 @@ membership, lifecycle and cross-Workspace recovery checks.
   initialization scripts and exempts the external jsDelivr assets, FastAPI favicon and ReDoc
   Google Fonts those generated pages load. API, OpenAPI and MCP responses receive the general
   security headers without either policy.
-- Deployments must build the frontend before constructing the Python wheel or container.
+- `QUIREBASE_SERVE_FRONTEND=false` disables frontend discovery, CSP loading and static route
+  mounting; API, MCP, documentation and system endpoints start without any frontend files.
+  The default is true for complete wheel installations. Development Vite and schema export use
+  the same explicit API-only setting.
+- `QUIREBASE_BUILD_FRONTEND=false` makes the wheel build hook omit UI assets for backend
+  containers. The default bundled wheel still requires a frontend build. Container targets are
+  `backend` and `frontend`; plain Docker builds default to the backend runtime.
+- The static gateway preserves `/api`, `/mcp`, `/docs`, `/redoc`, `/openapi.json`, `/healthz`
+  and `/metrics` paths when proxying. Only GET/HEAD page requests accepting HTML enter the
+  SPA fallback. Missing immutable assets and other file paths return 404, including when the
+  request accepts HTML. API failures remain JSON rather than application HTML.
+- HTML responses revalidate and receive the CSP exported from that exact frontend build,
+  including its inline-script hashes and an HTTP `frame-ancestors 'none'` directive. Static
+  responses retain nosniff, DENY framing and same-origin referrer headers. Successful hashed
+  assets use a one-year immutable policy; missing assets do not. API and docs retain their
+  own headers. The gateway handles compression and PDFium's WASM MIME type.
+- The container gateway is HTTP-only behind the deployment's TLS proxy and publishes the
+  existing loopback port. The API is private to the Compose network and trusts its gateway's
+  forwarded headers; deployments exposing that port separately must restrict proxy trust.
+  `QUIREBASE_EXTERNAL_ORIGIN` continues to name the public HTTPS origin for mutation checks.
+  The gateway trusts private outer proxy hops by default on its loopback-only published port;
+  `QUIREBASE_TRUSTED_PROXIES` narrows or replaces that list for other network layouts, retaining
+  the outer HTTPS scheme and client IP chain with strict right-to-left proxy parsing.
+- Both images release under matching tags. UI-only updates leave backend build inputs unchanged;
+  Python changes replace the final workspace layer, while dependency/base image changes may
+  replace their respective layers. Coordinated updates still follow the database and durable
+  recovery requirements; splitting artifacts does not establish cross-version compatibility.
 - Quirebase owns one named Skeleton theme, including the complete semantic color ramps,
   typography and radii. Product code consumes those tokens instead of raw palette values for
   general interface states.

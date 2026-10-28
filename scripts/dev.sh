@@ -16,7 +16,7 @@ if [[ "${QUIREBASE_DEV_SKIP_SETUP:-0}" != "1" ]]; then
   bun install --cwd frontend --frozen-lockfile
 fi
 
-export FASTAPI_ENV="development"
+export QUIREBASE_SERVE_FRONTEND=false
 export QUIREBASE_DEV_API_ORIGIN="http://$dev_host:$dev_port"
 export QUIREBASE_EXTERNAL_ORIGIN="${QUIREBASE_EXTERNAL_ORIGIN:-http://$dev_host:$dev_frontend_port}"
 

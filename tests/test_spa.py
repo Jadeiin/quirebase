@@ -3,11 +3,49 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
+from importlib import import_module
 
 import pytest
 from test_http import authenticated_async_client
 
 from quirebase.web.app import _frontend_directory
+
+
+@pytest.mark.anyio
+async def test_api_only_mode_works_without_a_frontend_build(
+    async_db, async_session_factory, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("QUIREBASE_SERVE_FRONTEND", "false")
+    web_app = import_module("quirebase.web.app")
+    monkeypatch.setattr(web_app, "SOURCE_FRONTEND_DIRECTORY", tmp_path / "source-missing")
+    monkeypatch.setattr(web_app, "PACKAGED_FRONTEND_DIRECTORY", tmp_path / "wheel-missing")
+    client, item, _revision = await authenticated_async_client(
+        async_db, async_session_factory, tmp_path, monkeypatch
+    )
+    try:
+        health = await client.get("/healthz")
+        session = await client.get("/api/v1/session")
+        items = await client.get(f"/api/v1/workspaces/{item.workspace_id}/items")
+        schema = await client.get("/openapi.json")
+        docs = await client.get("/docs", headers={"Accept": "text/html"})
+        missing = [
+            await client.get(path, headers={"Accept": "text/html"})
+            for path in ("/", "/workspace/example", "/theme.js", "/api/v1/missing")
+        ]
+    finally:
+        await client.aclose()
+
+    assert health.status_code == 200
+    assert session.json()["authenticated"] is True
+    assert session.headers["cache-control"] == "private, no-store"
+    assert items.status_code == 200
+    assert schema.status_code == 200
+    assert docs.status_code == 200
+    assert "cdn.jsdelivr.net" in docs.headers["content-security-policy"]
+    for response in missing:
+        assert response.status_code == 404
+        assert response.headers["content-type"].startswith("application/json")
+        assert "content-security-policy" not in response.headers
 
 
 @pytest.mark.anyio

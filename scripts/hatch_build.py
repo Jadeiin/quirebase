@@ -1,13 +1,19 @@
+import os
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 
 class CustomBuildHook(BuildHookInterface):
-    """Include the standalone frontend in release wheels, but not editable installs."""
+    """Bundle the UI by default; backend images explicitly build without it."""
 
     def initialize(self, version: str, build_data: dict) -> None:
         if self.target_name != "wheel" or version == "editable":
+            return
+        bundle_frontend = os.environ.get("QUIREBASE_BUILD_FRONTEND", "true").lower()
+        if bundle_frontend not in {"true", "false"}:
+            raise ValueError("QUIREBASE_BUILD_FRONTEND must be true or false")
+        if bundle_frontend == "false":
             return
 
         frontend = Path(self.root) / "frontend" / "build"

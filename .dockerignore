@@ -6,6 +6,10 @@
 .venv
 venv
 node_modules
+**/node_modules
+**/.svelte-kit
+**/__pycache__
+**/.pytest_cache
 dist
 build
 *.egg-info

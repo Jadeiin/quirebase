@@ -33,8 +33,9 @@ jobs:
           context: .
           platforms: linux/amd64
           load: true
+          target: backend
           tags: quirebase:smoke
-          cache-from: type=gha
+          cache-from: type=gha,scope=backend
       - name: Initialize the bundled SQLite defaults
         run: docker run --rm -v quirebase-smoke:/data quirebase:smoke quirebase init-db
       - name: Check the runtime
@@ -46,18 +47,30 @@ jobs:
             pg_restore --version
             pg_dump --version | grep --extended-regexp --quiet "\) 18\."
           '
-      - name: Check the bundled static assets
+      - name: Check the backend contains no frontend bundle
         run: |
-          docker run --rm --interactive quirebase:smoke python - <<'PY'
+          docker run --rm --interactive quirebase:smoke python - <<'PYTHON'
           from pathlib import Path
-
           import quirebase
+          from quirebase.web.app import app
 
-          frontend = Path(quirebase.__file__).parent.parent / "quirebase_frontend"
-          assert (frontend / "index.html").is_file()
-          assert tuple((frontend / "_app" / "immutable" / "assets").glob("pdfium.*.wasm"))
-          print("bundled frontend assets present")
-          PY
+          assert not (Path(quirebase.__file__).parent.parent / "quirebase_frontend").exists()
+          assert app.state.mcp_server is not None
+          print("API and MCP start without frontend assets")
+          PYTHON
+      - name: Verify application updates reuse dependency layers
+        run: python3 scripts/check-image-layers.py quirebase:smoke
+      - name: Build the static frontend gateway
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: frontend
+          platforms: linux/amd64
+          load: true
+          tags: quirebase-frontend:smoke
+          cache-from: type=gha,scope=frontend
+      - name: Validate the gateway configuration
+        run: docker run --rm quirebase-frontend:smoke caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Start the web process
         run: docker run -d --name quirebase-smoke-web -v quirebase-smoke:/data -p 127.0.0.1:9060:9060 quirebase:smoke
       - name: Wait for /healthz
@@ -88,6 +101,7 @@ jobs:
           # loopback address the probe connects to.
           sed -i 's/^QUIREBASE_ALLOWED_HOSTS=.*/QUIREBASE_ALLOWED_HOSTS=quirebase.test/' .env.docker
           docker tag quirebase:smoke ghcr.io/jadeiin/quirebase:latest
+          docker tag quirebase-frontend:smoke ghcr.io/jadeiin/quirebase-frontend:latest
           if ! docker compose --env-file .env.docker up --detach; then
             docker compose --env-file .env.docker logs
             exit 1
@@ -100,6 +114,10 @@ jobs:
           done
           docker compose --env-file .env.docker logs
           exit 1
+      - name: Check the same-origin gateway
+        run: |
+          wasm_path="$(docker compose --env-file .env.docker exec --no-TTY frontend sh -c 'find /srv/_app/immutable/assets -name "pdfium.*.wasm"')"
+          python3 scripts/check-gateway.py http://127.0.0.1:9060 --host quirebase.test --wasm-path "${wasm_path#/srv}"
       - name: Check the compose services
         run: |
           sleep 15
@@ -162,6 +180,13 @@ jobs:
   # to main or a version tag, while pull requests, manual runs and other branches verify
   # the build without touching the registry.
   image:
+    strategy:
+      matrix:
+        include:
+          - target: backend
+            suffix: ""
+          - target: frontend
+            suffix: -frontend
     needs: smoke
     runs-on: ubuntu-latest
     permissions:
@@ -196,7 +221,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/${{ github.repository }}${{ matrix.suffix }}
           tags: |
             type=ref,event=branch
             type=ref,event=tag
@@ -204,15 +229,16 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ steps.release_tag.outputs.stable == 'true' }}
             type=sha
-      - name: Build and push
+      - name: Build and push ${{ matrix.target }}
         uses: docker/build-push-action@v7
         with:
           context: .
+          target: ${{ matrix.target }}
           platforms: ${{ env.PUBLISH == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: ${{ env.PUBLISH == 'true' }}
           sbom: ${{ env.PUBLISH == 'true' }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,scope=${{ matrix.target }},mode=max

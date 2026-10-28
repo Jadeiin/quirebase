@@ -128,14 +128,6 @@ def test_frontend_does_not_render_api_metadata_as_trusted_html():
     assert raw_renderers == ["frontend/src/lib/design/RichText.svelte"]
 
 
-def test_docker_builds_the_svelte_workspace_before_the_python_wheel():
-    dockerfile = read("Dockerfile")
-    assert "WORKDIR /build/frontend" in dockerfile
-    assert "COPY frontend/package.json frontend/bun.lock ./" in dockerfile
-    assert "COPY frontend ./" in dockerfile
-    assert "COPY --from=assets /build/frontend/build ./frontend/build" in dockerfile
-
-
 def test_item_sections_use_the_fixed_query_annotation_review_projection():
     annotations = read("frontend/src/lib/features/item/annotations/ItemAnnotationsSection.svelte")
     queries = read("frontend/src/lib/features/item/queries.ts")

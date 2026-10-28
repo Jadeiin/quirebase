@@ -1,0 +1,58 @@
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static {$QUIREBASE_TRUSTED_PROXIES:private_ranges}
+		trusted_proxies_strict
+	}
+}
+
+http://:8080 {
+	root * /srv
+	encode zstd gzip
+
+	@backend path /api /api/* /mcp /mcp/* /docs /docs/* /redoc /openapi.json /healthz /metrics
+	handle @backend {
+		reverse_proxy {$QUIREBASE_API_UPSTREAM:web:9060} {
+			header_up Host {http.request.host}
+			flush_interval -1
+		}
+	}
+
+	handle {
+		import /etc/caddy/csp.caddy
+		header {
+			X-Content-Type-Options nosniff
+			Referrer-Policy same-origin
+			X-Frame-Options DENY
+			Cache-Control no-cache
+		}
+
+		# Never rewrite missing assets to HTML, even for an HTML Accept header.
+		handle /_app/immutable/* {
+			header {
+				Cache-Control "public, max-age=31536000, immutable"
+				match status 2xx 304
+			}
+			file_server
+		}
+
+		@asset path_regexp asset \.[^/]+$
+		handle @asset {
+			file_server
+		}
+
+		@navigation {
+			method GET HEAD
+			header Accept *text/html*
+		}
+		handle @navigation {
+			try_files {path} /index.html
+			file_server
+		}
+
+		handle {
+			file_server
+		}
+	}
+}

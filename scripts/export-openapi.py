@@ -10,9 +10,8 @@ def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("usage: export-openapi.py OUTPUT")
 
-    # Schema generation must work from a clean checkout before the frontend build
-    # exists. Production application startup still requires the built assets.
-    os.environ["FASTAPI_ENV"] = "development"
+    # Schema generation does not need a frontend build or static delivery routes.
+    os.environ["QUIREBASE_SERVE_FRONTEND"] = "false"
     from quirebase.web.app import create_app
 
     target = Path(sys.argv[1])
