@@ -60,9 +60,7 @@ def test_cli_unsupported_csl_type_returns_structured_error(monkeypatch, capsys):
     assert "CSL" in error["message"]
 
 
-def test_cli_bibtex_export_projects_rich_titles_and_organization_authors(monkeypatch, capsys):
-    import bibtexparser
-
+def test_cli_csl_export_preserves_rich_titles_and_organization_authors(monkeypatch, capsys):
     async def source(self, request):
         await asyncio.sleep(0)
         return TransportResponse(
@@ -79,17 +77,15 @@ def test_cli_bibtex_export_projects_rich_titles_and_organization_authors(monkeyp
         )
 
     monkeypatch.setattr(HttpExchange, "send", source)
-    assert main(["lookup", "10.1234/safe", "--format", "bibtex"]) == 0
+    assert main(["lookup", "10.1234/safe", "--format", "csl-json"]) == 0
     output = capsys.readouterr()
     assert not output.err
-    entry = bibtexparser.loads(output.out).entries[0]
-    assert entry["author"] == "{Research and Development Corp.}"
-    assert entry["title"] == r"\textit{50\%} in R\&D"
+    entry = json.loads(output.out)[0]
+    assert entry["author"] == [{"literal": "Research and Development Corp."}]
+    assert entry["title"] == "<i>50%</i> in R&amp;D"
 
 
-def test_cli_bibtex_export_accepts_presentation_preferences(monkeypatch, capsys):
-    import bibtexparser
-
+def test_cli_csl_export_accepts_content_preferences(monkeypatch, capsys):
     async def source(self, request):
         await asyncio.sleep(0)
         return TransportResponse(
@@ -113,10 +109,7 @@ def test_cli_bibtex_export_accepts_presentation_preferences(monkeypatch, capsys)
             "lookup",
             "10.1234/options",
             "--format",
-            "bibtex",
-            "--encoding",
-            "latex",
-            "--preserve-case",
+            "csl-json",
             "--doi-policy",
             "omit",
             "--url-policy",
@@ -132,9 +125,9 @@ def test_cli_bibtex_export_accepts_presentation_preferences(monkeypatch, capsys)
     )
     captured = capsys.readouterr()
     assert not captured.err
-    entry = bibtexparser.loads(captured.out).entries[0]
-    assert entry["title"].startswith("{DNA") and "café" not in entry["title"]
-    assert not {"doi", "url", "abstract", "publisher"}.intersection(entry)
+    entry = json.loads(captured.out)[0]
+    assert entry["title"] == "DNA café"
+    assert not {"DOI", "URL", "abstract", "publisher"}.intersection(entry)
 
 
 def test_cli_commonmeta_provider_uses_commonmeta_output_without_conversion(monkeypatch, capsys):

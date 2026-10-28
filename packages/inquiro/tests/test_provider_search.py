@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
 from types import SimpleNamespace
 
@@ -323,16 +324,15 @@ async def test_search_adapters_normalize_results(provider, title):
     assert page.results[0].lookup_identifier
     record = page.results[0]
     if provider == "openlibrary":
-        import bibtexparser
         from inquiro.bibliography import export_bibliography_records
 
         assert record.work["type"] == "Book"
         assert record.work["publisher"] == {"name": "Press"}
         assert "container" not in record.work
-        exported = bibtexparser.loads(export_bibliography_records([record.work], "bibtex"))
-        assert exported.entries[0]["ENTRYTYPE"] == "book"
-        assert exported.entries[0]["publisher"] == "Press"
-        assert "journal" not in exported.entries[0]
+        exported = json.loads(export_bibliography_records([record.work], "csl-json"))
+        assert exported[0]["type"] == "book"
+        assert exported[0]["publisher"] == "Press"
+        assert "container-title" not in exported[0]
     assert (record.lookup_identifier.provider, record.lookup_identifier.value) in work_identifiers(
         record.work
     )

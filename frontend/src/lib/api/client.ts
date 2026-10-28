@@ -380,6 +380,16 @@ async function saveStream(
 	}
 }
 
+/** Open the save picker during the user's click, then generate the file locally. */
+export async function downloadGeneratedFile(
+	filename: string,
+	produce: () => Promise<Blob>
+): Promise<void> {
+	const target = await openSaveTarget(filename);
+	const blob = await produce();
+	await saveStream(blob.stream(), filename, target);
+}
+
 export async function apiDownload<Path extends PathsWithMethod<'post'>>(
 	path: Path,
 	options: ApiRequestOptions<Path, 'post'>,

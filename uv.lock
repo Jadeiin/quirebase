@@ -795,7 +795,7 @@ wheels = [
 
 [[package]]
 name = "commonmeta-py"
-version = "0.309"
+version = "0.311"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "babel" },
@@ -834,9 +834,9 @@ dependencies = [
     { name = "xmltodict" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/99/af/f7eb376eb9aef0853773c0fe9d3ab95db872224d97911d4bbef7dc01a1f2/commonmeta_py-0.309.tar.gz", hash = "sha256:2dfe1864731a7eb9dc7ccb21570ae9c9121514cb52278e5417e9a49cf06c9bb6", size = 1746554, upload-time = "2026-09-15T22:03:58.555Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/19/02/095e1a48805d251d371c0954ee3f48c5ebb130b7cdd7a8f9dff4a3261517/commonmeta_py-0.311.tar.gz", hash = "sha256:edad694eb002cb6ff5febb8e41de3fe14aa48378e89e41351d9114d3c8ac7ad5", size = 1747020, upload-time = "2026-10-18T08:17:07.471Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/eb/22210886cbe0a73e98a73e92c2d6d064914b738cde41aaca8ce01ec2f179/commonmeta_py-0.309-py3-none-any.whl", hash = "sha256:4fea17782117d2cc1f796325710830a991daf2e6df31432be32a03d4b29edee3", size = 1808650, upload-time = "2026-09-15T22:03:53.417Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/60/0c0a132c9e5450192038b95b0d5acfb2cd3bd181dd5c8cb13e150e00b5cd/commonmeta_py-0.311-py3-none-any.whl", hash = "sha256:827d324e77efc644192f7c212b5eff4716bdd9fe8940d9cf1ed1a32014dc83f4", size = 1809431, upload-time = "2026-10-18T08:17:04.844Z" },
 ]
 
 [[package]]
@@ -1943,7 +1943,7 @@ citation = [
 requires-dist = [
     { name = "citeproc-py", specifier = ">=0.10,<0.11" },
     { name = "citeproc-py-styles", marker = "extra == 'citation'", specifier = ">=0.1.6,<0.2" },
-    { name = "commonmeta-py", specifier = "==0.309" },
+    { name = "commonmeta-py", specifier = "==0.311" },
     { name = "commonmeta-schema", specifier = "==1.0.1" },
     { name = "httpx2", extras = ["socks"], specifier = ">=2.12,<3" },
     { name = "jsonschema-rs", specifier = ">=0.58.6,<0.59" },

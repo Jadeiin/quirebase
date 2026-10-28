@@ -318,9 +318,8 @@ async def test_pubmed_suffixes_distinguish_authors_in_citation_exports():
         "Smith",
         "Smith",
     ]
-    for file_format in ("bibtex", "ris"):
-        output = export_bibliography_records([record.work], file_format)
-        assert "Jr" in output and "Sr" in output
+    output = export_bibliography_records([record.work], "csl-json")
+    assert "Jr" in output and "Sr" in output
     assert record.work == snapshot
 
 

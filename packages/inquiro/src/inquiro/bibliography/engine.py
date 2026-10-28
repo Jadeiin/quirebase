@@ -6,9 +6,9 @@ from typing import Any
 
 from citeproc import Citation, CitationItem, CitationStylesBibliography, formatter
 from citeproc.source.json import CiteProcJSON
+from commonmeta.constants import CM_TO_CSL_TRANSLATIONS
 from commonmeta.schema_utils import json_schema_errors
 
-from inquiro._commonmeta_adapters import check_csl_writer_input
 from inquiro.bibliography.options import BibliographyExportOptions
 from inquiro.bibliography.styles import _load_style
 from inquiro.richtext import convert_rich_text
@@ -20,7 +20,7 @@ def _csl_names(credits: list[dict]) -> list[dict]:
 
     names = to_csl(credits)
     for credit, name in zip(credits, names, strict=True):
-        # UPSTREAM(commonmeta-py 0.309): to_csl has no suffix projection from person.name.
+        # UPSTREAM(commonmeta-py 0.311): to_csl has no suffix projection from person.name.
         if suffix := contributor_suffix(credit):
             name["suffix"] = suffix
     return names
@@ -41,20 +41,24 @@ def _work_to_csl_json(
 
     from commonmeta import Metadata
 
-    check_csl_writer_input(snapshot)
     payload = Metadata(snapshot, via="commonmeta", no_network=True).write(to="csl")
     if payload is None:
         raise ValueError("Commonmeta CSL conversion returned no record")
     entry = json.loads(payload)
+    if snapshot["type"] == "Software" and snapshot.get("version") is not None:
+        # UPSTREAM(commonmeta-py 0.311): the CSL writer overrides only the type
+        # of versioned Software to book. Restore its own standard mapping;
+        # the upstream version projection and all other fields remain intact.
+        entry["type"] = CM_TO_CSL_TRANSLATIONS["Software"]
     doi = work_doi(snapshot)
     if doi:
-        # UPSTREAM(commonmeta-py 0.309): DOI is emitted as URI-escaped text.
+        # UPSTREAM(commonmeta-py 0.311): DOI is emitted as URI-escaped text.
         # Preserve the raw DOI separately from the encoded resolver URI.
         entry["DOI"] = doi
-    # UPSTREAM(commonmeta-py 0.309): its license `copyright` is not a CSL
+    # UPSTREAM(commonmeta-py 0.311): its license `copyright` is not a CSL
     # property. Keep the full license in Work/Commonmeta, outside this projection.
     entry.pop("copyright", None)
-    # UPSTREAM(commonmeta-py 0.309): CSL output attributes every credit as an
+    # UPSTREAM(commonmeta-py 0.311): CSL output attributes every credit as an
     # author, so project Author and Editor roles separately using its utilities.
     entry.pop("author", None)
     if authors := work_authors(snapshot):
@@ -65,6 +69,7 @@ def _work_to_csl_json(
         entry["editor"] = _csl_names(editors)
     if item_id is not None:
         entry["id"] = item_id
+        entry["citation-key"] = item_id
     if not options.include_abstract:
         entry.pop("abstract", None)
     if options.doi_policy == "omit":
@@ -91,7 +96,7 @@ def render_bibliography(
     # them, preserving identity keys and the original Work/CSL export values.
     records = [
         _rendering_value(
-            {key: value for key, value in row.items() if key != "categories"},
+            {key: value for key, value in row.items() if key not in {"categories", "citation-key"}},
             output_format=output_format,
         )
         for row in csl_json

@@ -5,6 +5,10 @@ at hyphens, the RIS `TI` title alias, CSL local keys overriding bibliographic id
 CSL date ranges inventing exact dates, and versioned Software becoming a CSL book.
 It targets the installed, pinned 0.309 release; it makes no claim about other releases.
 
+Update: production now pins 0.311. The [0.311 upgrade audit](../commonmeta-py-0.311/README.md)
+re-ran these unchanged tests with the same **17 failed, 3 passed** result and records which
+repairs remain. The patch and results below are the historical 0.309 proposal.
+
 `test_conversions.py` imports only commonmeta, pytest and the Python standard library.
 Against unmodified 0.309, the result is **17 failed, 3 passed**. With `conversions.patch`
 applied to an isolated copy of that package, **20 passed**. The patch changes upstream
@@ -36,7 +40,7 @@ record keys from bibliographic IDs, and reduces date ranges to shared year/month
 RIS records with hyphenated values or continuation lines are explicitly rejected rather
 than corrupted; valid sibling records remain importable. Versioned Software retains its
 Work type in storage and Commonmeta, while CSL conversion returns a format error.
-The production dependency is unchanged and this patch is not applied to `.venv`.
+This proposal did not change the production dependency and was not applied to `.venv`.
 
 Remove each corresponding adapter or guard only after a dependency release passes these
 standalone tests and Inquiro's import/export regressions. Keep Item draft state, selection

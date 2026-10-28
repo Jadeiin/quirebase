@@ -1,11 +1,9 @@
 import { mutationOptions, type QueryClient } from '@tanstack/svelte-query';
 import { ApiError, createWorkspaceApi } from '#lib/api/client.js';
 import { invalidateLibrary, invalidateProject, invalidateTags } from '#lib/query/invalidation.js';
-import {
-	bibliographyExportParameters,
-	bibliographyFilename,
-	type ExportPreferences
-} from '#lib/export-preferences.js';
+import { downloadBibliographyExport } from '#lib/bibliography/download.js';
+import type { ExportDiagnostic } from '#lib/bibliography/export-types.js';
+import type { ExportPreferences } from '#lib/export-preferences.js';
 import { workspaceKeys } from '#lib/workspaces/keys.js';
 
 export type LibraryBulkAction = 'add_project' | 'add_tag' | 'bibliography' | 'documents' | 'delete';
@@ -34,20 +32,16 @@ function archiveFilename(includeAnnotations: boolean, includeSupplements: boolea
 export async function runLibraryBulkDownload(
 	workspaceId: string,
 	input: LibraryBulkInput
-): Promise<void> {
+): Promise<ExportDiagnostic[]> {
 	const api = createWorkspaceApi(workspaceId);
 	if (input.action === 'bibliography') {
-		await api.download(
-			'/workspaces/{workspace_id}/items/bibliography',
-			{
-				body: {
-					item_ids: input.itemIds,
-					...bibliographyExportParameters(input.preferences.citation, input.exportFormat)
-				}
-			},
-			{ suggestedName: bibliographyFilename(input.exportFormat) }
+		const result = await downloadBibliographyExport(
+			api,
+			{ itemIds: input.itemIds },
+			input.preferences.citation,
+			input.exportFormat
 		);
-		return;
+		return result.diagnostics;
 	}
 	await api.download(
 		'/workspaces/{workspace_id}/items/documents/archive',
@@ -66,6 +60,7 @@ export async function runLibraryBulkDownload(
 			)
 		}
 	);
+	return [];
 }
 
 export async function runLibraryBulkMutation(
@@ -107,10 +102,10 @@ export function libraryBulkMutationOptions(workspaceId: string, queryClient: Que
 		mutationKey: workspaceKeys.mutation(workspaceId, 'library-bulk'),
 		mutationFn: async ({ input }: LibraryBulkMutation) => {
 			if (input.action === 'bibliography' || input.action === 'documents') {
-				await runLibraryBulkDownload(workspaceId, input);
-				return;
+				return runLibraryBulkDownload(workspaceId, input);
 			}
 			await runLibraryBulkMutation(workspaceId, input, queryClient);
+			return [];
 		},
 		onSuccess: async (_result, mutation) => {
 			mutation.afterMutation?.();

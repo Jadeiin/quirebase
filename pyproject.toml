@@ -142,8 +142,6 @@ module = [
   "commonmeta",
   "commonmeta.*",
   "commonmeta_schema",
-  "bibtexparser",
-  "bibtexparser.*",
   "dateutil.*",
   "keybert",
   "keybert.*",

@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+import json
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from inquiro.bibliography import (
-    BIBLIOGRAPHY_EXTENSIONS,
-    BIBLIOGRAPHY_MEDIA_TYPES,
+    BIBLIOGRAPHY_FORMATS,
     DEFAULT_CITATION_KEY_FORMULA,
-    SUPPORTED_FORMATS,
     BibliographyExportOptions,
     CitationKeyFormulaError,
     CitationStyleOption,
@@ -20,7 +20,6 @@ from inquiro.bibliography import (
     render_bibliography,
     render_citation,
     select_builtin_citation_styles,
-    work_to_csl_json,
 )
 from inquiro.bibliography import (
     preview_citation_key as preview_formula,
@@ -37,6 +36,13 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from quirebase.models import Item, User
+
+
+@dataclass(frozen=True)
+class BibliographyExport:
+    format: Literal["csl-json", "commonmeta", "csl"]
+    records: tuple[dict[str, Any], ...]
+    content: str | None
 
 
 def preview_citation_key(formula: str, *, force_ascii: bool = False) -> str:
@@ -133,33 +139,29 @@ async def format_csl_export(
     items: list[Item],
     style_key: str = "apa",
     options: BibliographyExportOptions | None = None,
-) -> tuple[str, str, str]:
+) -> BibliographyExport:
     style_xml = await resolve_style_xml(db, user, workspace_id, style_key)
     if style_xml is None:
         raise ValidationFailure("unknown citation style")
     try:
         options = (options or BibliographyExportOptions()).validated(file_format="csl")
-        entries = render_bibliography(
-            [
-                work_to_csl_json(
-                    item.work,
-                    options,
-                    item_id=str(item.id),
-                )
-                for item in items
-            ],
-            style_xml,
+        records = export_bibliography_records(
+            [item.work for item in items],
+            "csl-json",
+            options=options,
+            citation_keys=[item.citation_key for item in items],
         )
+        entries = render_bibliography(json.loads(records), style_xml)
     except ValueError as error:
         raise ValidationFailure(str(error)) from error
-    return "\n\n".join(entries), "text/plain", "quirebase-citations.txt"
+    return BibliographyExport(format="csl", records=(), content="\n\n".join(entries))
 
 
 def format_standard_export(
     items: list[Item], file_format: str, options: BibliographyExportOptions | None = None
-) -> tuple[str, str, str]:
-    if file_format not in SUPPORTED_FORMATS:
-        raise ValidationFailure("format must be bibtex, ris, csl-json, or commonmeta")
+) -> BibliographyExport:
+    if file_format not in BIBLIOGRAPHY_FORMATS:
+        raise ValidationFailure("format must be csl-json, commonmeta, or csl")
     try:
         contents = export_bibliography_records(
             [item.work for item in items],
@@ -169,10 +171,11 @@ def format_standard_export(
         )
     except (InvalidExportOptions, CitationKeyFormulaError, ValueError) as error:
         raise ValidationFailure(str(error)) from error
-    media_type = BIBLIOGRAPHY_MEDIA_TYPES[file_format]
-    extension = BIBLIOGRAPHY_EXTENSIONS[file_format]
-    filename = f"quirebase-export.{extension}"
-    return contents, media_type, filename
+    return BibliographyExport(
+        format="csl-json" if file_format == "csl-json" else "commonmeta",
+        records=tuple(json.loads(contents)),
+        content=None,
+    )
 
 
 async def get_item_citation_response(
@@ -183,7 +186,7 @@ async def get_item_citation_response(
     file_format: str,
     style_key: str = "apa",
     options: BibliographyExportOptions | None = None,
-) -> tuple[str, str, str]:
+) -> BibliographyExport:
     item = await require_readable_item(db, user, workspace_id, item_id)
     if file_format == "csl":
         return await format_csl_export(
@@ -213,9 +216,8 @@ async def get_item_citation_text_response(
 
 
 __all__ = [
-    "BIBLIOGRAPHY_EXTENSIONS",
-    "BIBLIOGRAPHY_MEDIA_TYPES",
     "DEFAULT_CITATION_KEY_FORMULA",
+    "BibliographyExport",
     "BibliographyExportOptions",
     "CitationStyleOption",
     "CitationStyleSelection",

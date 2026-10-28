@@ -343,6 +343,11 @@ msgid "Additional names"
 msgstr "Additional names"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Additional native BibTeX/BibLaTeX field names to omit after conversion. Entry type and Citation Key cannot be excluded."
+msgstr "Additional native BibTeX/BibLaTeX field names to omit after conversion. Entry type and Citation Key cannot be excluded."
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Additional titles"
@@ -472,6 +477,11 @@ msgstr "All sources"
 #: src/lib/features/library/LibraryFilters.svelte
 msgid "All Tags"
 msgstr "All Tags"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Alphabetical"
+msgstr "Alphabetical"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/metadata-labels.ts
@@ -627,6 +637,11 @@ msgid "as"
 msgstr "as"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Ascending"
+msgstr "Ascending"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Asserted by"
 msgstr "Asserted by"
@@ -740,9 +755,24 @@ msgid "Base endpoint"
 msgstr "Base endpoint"
 
 #. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "Bib.TXT"
+msgstr "Bib.TXT"
+
+#. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "BibLaTeX"
+msgstr "BibLaTeX"
+
+#. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
 msgid "Bibliography"
 msgstr "Bibliography"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Bibliography conversion timed out. Try a smaller file or retry."
+msgstr "Bibliography conversion timed out. Try a smaller file or retry."
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/ItemActions.svelte
@@ -758,6 +788,16 @@ msgstr "Bibliography file"
 #: src/lib/features/account/ExportPreferences.svelte
 msgid "Bibliography file options"
 msgstr "Bibliography file options"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Bibliography files must be no larger than 5 MiB."
+msgstr "Bibliography files must be no larger than 5 MiB."
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Bibliography files must use UTF-8 encoding. Save the file as UTF-8 and try again."
+msgstr "Bibliography files must use UTF-8 encoding. Save the file as UTF-8 and try again."
 
 #. js-lingui-explicit-id
 #: src/lib/export-preferences.ts
@@ -919,6 +959,16 @@ msgid "Candidate Records"
 msgstr "Candidate Records"
 
 #. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "CFF"
+msgstr "CFF"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "CFF export requires exactly one Software or Dataset record. Choose another format for mixed selections."
+msgstr "CFF export requires exactly one Software or Dataset record. Choose another format for mixed selections."
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/metadata-labels.ts
 msgid "Chair"
 msgstr "Chair"
@@ -1028,6 +1078,11 @@ msgid "Choose files"
 msgstr "Choose files"
 
 #. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Choose Hayagriva explicitly for Typst bibliographies. EndNote XML and formatted reference text are not supported."
+msgstr "Choose Hayagriva explicitly for Typst bibliographies. EndNote XML and formatted reference text are not supported."
+
+#. js-lingui-explicit-id
 #: src/lib/features/account/Account.svelte
 msgid "Choose how Quirebase looks and speaks to you."
 msgstr "Choose how Quirebase looks and speaks to you."
@@ -1054,6 +1109,7 @@ msgstr "Citation count"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/ExportPreferences.svelte
+#: src/lib/features/import/ImportBatchPreview.svelte
 #: src/lib/features/item/metadata/ItemMetadataSection.svelte
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
 #: src/lib/features/item/schema-editor/SchemaMetadataEditor.svelte
@@ -1275,6 +1331,11 @@ msgid "Content"
 msgstr "Content"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Content options apply before conversion to each output format. Commonmeta retains the complete Work; Citation Styles control rendered sorting."
+msgstr "Content options apply before conversion to each output format. Commonmeta retains the complete Work; Citation Styles control rendered sorting."
+
+#. js-lingui-explicit-id
 #: src/lib/features/dashboard/Dashboard.svelte
 msgid "Continue reading"
 msgstr "Continue reading"
@@ -1300,6 +1361,11 @@ msgstr "Contributor roles"
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Contributors"
 msgstr "Contributors"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Converter order"
+msgstr "Converter order"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/ItemActions.svelte
@@ -1436,6 +1502,11 @@ msgstr "Create workspace"
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Created"
 msgstr "Created"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "CRLF (Windows)"
+msgstr "CRLF (Windows)"
 
 #. js-lingui-explicit-id
 #: src/lib/export-preferences.ts
@@ -1638,6 +1709,11 @@ msgid "Density"
 msgstr "Density"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Descending"
+msgstr "Descending"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
 #: src/lib/features/item/schema-editor/labels.ts
 #: src/lib/features/projects/Projects.svelte
@@ -1789,11 +1865,6 @@ msgstr "DOI"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/ExportPreferences.svelte
-msgid "DOI and URL preferences apply to BibTeX, RIS and CSL exports."
-msgstr "DOI and URL preferences apply to BibTeX, RIS and CSL exports."
-
-#. js-lingui-explicit-id
-#: src/lib/features/account/ExportPreferences.svelte
 msgid "DOI policy"
 msgstr "DOI policy"
 
@@ -1919,6 +1990,11 @@ msgid "End date"
 msgstr "End date"
 
 #. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "EndNote tagged (.enw)"
+msgstr "EndNote tagged (.enw)"
+
+#. js-lingui-explicit-id
 #: src/lib/design/DateField.svelte
 msgid "Enter a valid {format} date."
 msgstr "Enter a valid {format} date."
@@ -1932,6 +2008,11 @@ msgstr "Enter a valid absolute URI."
 #: src/lib/features/item/schema-editor/SchemaMetadataEditor.svelte
 msgid "Enter an Item title."
 msgstr "Enter an Item title."
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Enter bibliography data or choose a file."
+msgstr "Enter bibliography data or choose a file."
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
@@ -1971,8 +2052,13 @@ msgstr "excluded"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/ExportPreferences.svelte
-msgid "Excluded fields"
-msgstr "Excluded fields"
+msgid "Excluded BibTeX fields"
+msgstr "Excluded BibTeX fields"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Excluded CSL fields"
+msgstr "Excluded CSL fields"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/schema-editor/labels.ts
@@ -2023,6 +2109,12 @@ msgstr "Export"
 #: src/lib/features/library/BulkActions.svelte
 msgid "Export bibliography"
 msgstr "Export bibliography"
+
+#. js-lingui-explicit-id
+#: src/lib/features/item/ItemActions.svelte
+#: src/lib/features/library/Library.svelte
+msgid "Export diagnostics"
+msgstr "Export diagnostics"
 
 #. js-lingui-explicit-id
 #: src/routes/(app)/admin/settings/+page.svelte
@@ -2087,6 +2179,11 @@ msgid "Family name"
 msgstr "Family name"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Field order"
+msgstr "Field order"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/metadata-labels.ts
 msgid "Figure"
 msgstr "Figure"
@@ -2142,6 +2239,11 @@ msgstr "Formal analysis"
 #: src/lib/features/library/BulkActions.svelte
 msgid "Format"
 msgstr "Format"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Four spaces"
+msgstr "Four spaces"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/Account.svelte
@@ -2255,6 +2357,11 @@ msgstr "Has translation"
 #: src/lib/features/item/metadata-labels.ts
 msgid "Has version"
 msgstr "Has version"
+
+#. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "Hayagriva"
+msgstr "Hayagriva"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/Account.svelte
@@ -2377,6 +2484,11 @@ msgid "Import published PDFs"
 msgstr "Import published PDFs"
 
 #. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Import up to 1,000 bibliography records at a time."
+msgstr "Import up to 1,000 bibliography records at a time."
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/metadata-labels.ts
 msgid "Inactive"
 msgstr "Inactive"
@@ -2405,6 +2517,11 @@ msgstr "Include supplements in PDF downloads"
 #: src/lib/features/item/ItemActions.svelte
 msgid "included"
 msgstr "included"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Indentation"
+msgstr "Indentation"
 
 #. PDF annotation kind: a freehand drawing.
 #. js-lingui-explicit-id
@@ -2804,6 +2921,11 @@ msgid "Legal document"
 msgstr "Legal document"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "LF (Unix)"
+msgstr "LF (Unix)"
+
+#. js-lingui-explicit-id
 #: src/lib/app/navigation.ts
 #: src/lib/features/dashboard/Dashboard.svelte
 #: src/lib/features/item/ItemHeader.svelte
@@ -2867,6 +2989,11 @@ msgstr "Light theme"
 #: src/lib/domain-labels.ts
 msgid "Line"
 msgstr "Line"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Line endings"
+msgstr "Line endings"
 
 #. js-lingui-explicit-id
 #: src/lib/features/library/LibraryTable.svelte
@@ -4093,6 +4220,11 @@ msgid "Preserve BibTeX title case"
 msgstr "Preserve BibTeX title case"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Pretty-print JSON"
+msgstr "Pretty-print JSON"
+
+#. js-lingui-explicit-id
 #: src/lib/features/library/LibraryTable.svelte
 msgid "Preview"
 msgstr "Preview"
@@ -4252,6 +4384,7 @@ msgid "Public"
 msgstr "Public"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
 #: src/lib/features/discovery/Discovery.svelte
 #: src/lib/features/item/metadata/ItemMetadataSection.svelte
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
@@ -4263,6 +4396,7 @@ msgid "Publication"
 msgstr "Publication"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
 #: src/lib/features/discovery/Discovery.svelte
 #: src/lib/features/item/metadata/ItemMetadataSection.svelte
 #: src/lib/features/item/PublicationDateField.svelte
@@ -4425,6 +4559,11 @@ msgid "Rectangle"
 msgstr "Rectangle"
 
 #. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "Refer / BibIX"
+msgstr "Refer / BibIX"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Reference"
 msgstr "Reference"
@@ -4465,6 +4604,11 @@ msgstr "Refresh the page to restore Workspace context."
 #: src/lib/features/item/ItemActions.svelte
 msgid "Refresh this record from an upstream identifier."
 msgstr "Refresh this record from an upstream identifier."
+
+#. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "RefWorks"
+msgstr "RefWorks"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/ItemActions.svelte
@@ -4797,6 +4941,8 @@ msgstr "Role for {username}"
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportBatchPreview.svelte
+#: src/lib/features/item/ItemActions.svelte
+#: src/lib/features/library/Library.svelte
 msgid "Row {row}"
 msgstr "Row {row}"
 
@@ -5193,6 +5339,11 @@ msgid "Sort by title"
 msgstr "Sort by title"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Sort direction"
+msgstr "Sort direction"
+
+#. js-lingui-explicit-id
 #: src/lib/features/library/LibraryResults.svelte
 msgid "Sort order: {current}. Switch to {next}."
 msgstr "Sort order: {current}. Switch to {next}."
@@ -5314,8 +5465,8 @@ msgstr "Supplements: {state}"
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
-msgid "Supports BibTeX, RIS, CSL-JSON, and Commonmeta, up to 5 MiB. Formatted reference text is not supported yet."
-msgstr "Supports BibTeX, RIS, CSL-JSON, and Commonmeta, up to 5 MiB. Formatted reference text is not supported yet."
+msgid "Supports BibTeX/BibLaTeX, RIS, CSL-JSON, Commonmeta, BibJSON, CFF, EndNote tagged, Hayagriva, Refer, RefWorks, Bib.TXT, YAML, and Zenodo JSON. Up to 5 MiB and 1,000 records."
+msgstr "Supports BibTeX/BibLaTeX, RIS, CSL-JSON, Commonmeta, BibJSON, CFF, EndNote tagged, Hayagriva, Refer, RefWorks, Bib.TXT, YAML, and Zenodo JSON. Up to 5 MiB and 1,000 records."
 
 #. js-lingui-explicit-id
 #: src/lib/features/workspaces/WorkspaceMembers.svelte
@@ -5347,6 +5498,11 @@ msgstr "Switching from Workspace-wide participation starts with you as the first
 #: src/lib/app/navigation.ts
 msgid "System theme"
 msgstr "System theme"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Tab"
+msgstr "Tab"
 
 #. js-lingui-explicit-id
 #: src/lib/features/library/LibraryTable.svelte
@@ -5445,6 +5601,11 @@ msgstr "Technical info"
 #: src/lib/features/workspaces/WorkspaceMembers.svelte
 msgid "Terminate"
 msgstr "Terminate"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "The converted bibliography is too large. Split the file and try again."
+msgstr "The converted bibliography is too large. Split the file and try again."
 
 #. js-lingui-explicit-id
 #: src/lib/api/errors.ts
@@ -5689,6 +5850,11 @@ msgid "Try a different Library Search."
 msgstr "Try a different Library Search."
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Two spaces"
+msgstr "Two spaces"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
 #: src/lib/features/item/schema-editor/labels.ts
 #: src/lib/features/library/LibraryActiveFilters.svelte
@@ -5747,6 +5913,11 @@ msgid "Unable to confirm whether you joined. Check status before trying again."
 msgstr "Unable to confirm whether you joined. Check status before trying again."
 
 #. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Unable to convert the bibliography. Try again."
+msgstr "Unable to convert the bibliography. Try again."
+
+#. js-lingui-explicit-id
 #: src/lib/features/workspaces/WorkspaceInvitations.svelte
 msgid "Unable to copy the invitation link. Select and copy it manually."
 msgstr "Unable to copy the invitation link. Select and copy it manually."
@@ -5770,6 +5941,11 @@ msgstr "Unable to create token"
 #: src/lib/features/tools/Tools.svelte
 msgid "Unable to delete Citation Style"
 msgstr "Unable to delete Citation Style"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Unable to detect the bibliography format. Choose the file format and try again."
+msgstr "Unable to detect the bibliography format. Choose the file format and try again."
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
@@ -5924,6 +6100,11 @@ msgstr "Unable to open this Item section."
 #: src/lib/pdf/EmbeddedPdfViewer.svelte
 msgid "Unable to open this PDF."
 msgstr "Unable to open this PDF."
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Unable to parse this bibliography. Check the file format and syntax."
+msgstr "Unable to parse this bibliography. Check the file format and syntax."
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
@@ -6083,8 +6264,8 @@ msgstr "Use at least 12 characters for a strong password."
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/ExportPreferences.svelte
-msgid "Use comma-separated native field names. Field exclusions apply only to BibTeX and CSL-JSON; identity and type fields are required."
-msgstr "Use comma-separated native field names. Field exclusions apply only to BibTeX and CSL-JSON; identity and type fields are required."
+msgid "Use comma-separated CSL-JSON field names for all converted formats, such as abstract, keyword, or publisher. Identity, type, and Citation Key fields are required."
+msgstr "Use comma-separated CSL-JSON field names for all converted formats, such as abstract, keyword, or publisher. Identity, type, and Citation Key fields are required."
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
@@ -6461,7 +6642,11 @@ msgid "Writing review editing"
 msgstr "Writing review editing"
 
 #. js-lingui-explicit-id
-#: src/lib/features/account/ExportPreferences.svelte
+#: src/lib/export-preferences.ts
+msgid "YAML"
+msgstr "YAML"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/PublicationDateField.svelte
 #: src/lib/features/library/LibraryActiveFilters.svelte
 #: src/lib/features/library/LibraryFilters.svelte

@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { bibliographyFormats } from '#lib/export-preferences.js';
+	import {
+		BibliographyConversionError,
+		importFormats,
+		MAX_SOURCE_BYTES
+	} from '#lib/bibliography/types.js';
 	import { resolve } from '$app/paths';
 	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -54,6 +58,7 @@
 	let pdfFiles = $state<File[]>([]);
 	let pdfPicker = $state<{ clearFiles: () => void } | null>(null);
 	let pollingAbort: AbortController | null = null;
+	let bibliographyAbort: AbortController | null = null;
 	const queryClient = useQueryClient();
 	const workspace = getWorkspaceContext();
 	const { workspaceId } = workspace;
@@ -237,33 +242,97 @@
 		}
 	}
 
-	async function upload(event: Event, kind: 'bibliography' | 'pdfs') {
+	function bibliographyError(reason: BibliographyConversionError): string {
+		switch (reason.code) {
+			case 'source-too-large':
+				return $t('Bibliography files must be no larger than 5 MiB.');
+			case 'normalized-too-large':
+				return $t('The converted bibliography is too large. Split the file and try again.');
+			case 'too-many-records':
+				return $t('Import up to 1,000 bibliography records at a time.');
+			case 'empty-input':
+				return $t('Enter bibliography data or choose a file.');
+			case 'unrecognized-format':
+				return $t(
+					'Unable to detect the bibliography format. Choose the file format and try again.'
+				);
+			case 'invalid-encoding':
+				return $t(
+					'Bibliography files must use UTF-8 encoding. Save the file as UTF-8 and try again.'
+				);
+			case 'invalid-syntax':
+				return $t('Unable to parse this bibliography. Check the file format and syntax.');
+			case 'conversion-timeout':
+				return $t('Bibliography conversion timed out. Try a smaller file or retry.');
+			default:
+				return $t('Unable to convert the bibliography. Try again.');
+		}
+	}
+
+	async function importBibliography() {
+		if (!workspace.can('item.create') || busy || hasStagedBatch) return;
+		const controller = new AbortController();
+		bibliographyAbort = controller;
+		busy = true;
+		error = '';
+		try {
+			if (bibliographyFile && bibliographyFile.size > MAX_SOURCE_BYTES)
+				throw new BibliographyConversionError('source-too-large');
+			let text = bibliographyText;
+			if (bibliographyFile) {
+				try {
+					text = new TextDecoder('utf-8', { fatal: true }).decode(
+						await bibliographyFile.arrayBuffer()
+					);
+				} catch {
+					throw new BibliographyConversionError('invalid-encoding');
+				}
+			}
+			const input = {
+				text,
+				format: bibliographyFormat,
+				filename: bibliographyFile?.name
+			};
+			// Load the conversion client and its Worker assets only when importing.
+			const { convertBibliography } = await import('#lib/bibliography/client.js');
+			const body = await convertBibliography(input, { signal: controller.signal });
+			if (controller.signal.aborted) return;
+			const uploaded = await workspace.api.request(
+				'POST',
+				'/workspaces/{workspace_id}/imports/bibliography',
+				{
+					body,
+					signal: controller.signal
+				}
+			);
+			if (!controller.signal.aborted) await acceptBatch(uploaded);
+		} catch (reason) {
+			if (!controller.signal.aborted)
+				error =
+					reason instanceof BibliographyConversionError
+						? bibliographyError(reason)
+						: apiErrorMessage(reason, $t('Import preview failed'));
+		} finally {
+			if (bibliographyAbort === controller) bibliographyAbort = null;
+			busy = false;
+		}
+	}
+
+	async function upload(event: Event, kind: 'pdfs') {
 		if (!workspace.can('item.create') || busy || hasStagedBatch) return;
 		const form = event.currentTarget as HTMLFormElement;
 		busy = true;
 		error = '';
 		try {
 			const body = new FormData(form);
-			if (kind === 'bibliography') {
-				body.delete('bibliography');
-				body.set('file_format', bibliographyFormat);
-				body.append(
-					'bibliography',
-					bibliographyFile ??
-						new File([bibliographyText], 'pasted-bibliography.txt', { type: 'text/plain' })
-				);
-			}
-			if (kind === 'pdfs') {
-				body.delete('pdfs');
-				for (const file of pdfFiles) body.append('pdfs', file);
-			}
-			const uploaded =
-				kind === 'pdfs'
-					? await workspace.api.request('POST', '/workspaces/{workspace_id}/imports/pdfs', { body })
-					: await workspace.api.request('POST', '/workspaces/{workspace_id}/imports/bibliography', {
-							body
-						});
-			if (kind === 'pdfs') pdfPicker?.clearFiles();
+			body.delete(kind);
+			for (const file of pdfFiles) body.append('pdfs', file);
+			const uploaded = await workspace.api.request(
+				'POST',
+				'/workspaces/{workspace_id}/imports/pdfs',
+				{ body }
+			);
+			pdfPicker?.clearFiles();
 			await acceptBatch(uploaded);
 		} catch (reason) {
 			error = apiErrorMessage(reason, $t('Upload failed'));
@@ -362,7 +431,10 @@
 		const batchId = page.url.searchParams.get('batch');
 		if (batchId) void loadBatch(batchId);
 	});
-	onDestroy(stopPolling);
+	onDestroy(() => {
+		stopPolling();
+		bibliographyAbort?.abort();
+	});
 </script>
 
 <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -497,7 +569,7 @@
 				submitDisabled={!bibliographyFile && !bibliographyText.trim()}
 				onsubmit={(event) => {
 					event.preventDefault();
-					void upload(event, 'bibliography');
+					void importBibliography();
 				}}
 			>
 				<div class="grid min-w-0 grid-cols-1 gap-3">
@@ -505,7 +577,23 @@
 						name="bibliography"
 						label={$t('Bibliography file')}
 						actionLabel={$t('Choose file')}
-						accept={['.bib', '.bibtex', '.ris', '.json', 'application/json', 'text/plain']}
+						accept={[
+							'.bib',
+							'.bibtex',
+							'.biblatex',
+							'.bibtxt',
+							'.ris',
+							'.json',
+							'.enw',
+							'.cff',
+							'.yaml',
+							'.yml',
+							'.refer',
+							'.ref',
+							'.txt',
+							'application/json',
+							'text/plain'
+						]}
 						disabled={hasStagedBatch}
 						onFilesChange={setBibliographyFiles}
 					/>
@@ -526,7 +614,12 @@
 					{/if}
 					<p id="bibliography-help" class="mb-0 text-sm text-surface-600-400">
 						{$t(
-							'Supports BibTeX, RIS, CSL-JSON, and Commonmeta, up to 5 MiB. Formatted reference text is not supported yet.'
+							'Supports BibTeX/BibLaTeX, RIS, CSL-JSON, Commonmeta, BibJSON, CFF, EndNote tagged, Hayagriva, Refer, RefWorks, Bib.TXT, YAML, and Zenodo JSON. Up to 5 MiB and 1,000 records.'
+						)}
+					</p>
+					<p class="mb-0 text-sm text-surface-600-400">
+						{$t(
+							'Choose Hayagriva explicitly for Typst bibliographies. EndNote XML and formatted reference text are not supported.'
 						)}
 					</p>
 				</div>
@@ -537,8 +630,8 @@
 						bind:value={bibliographyFormat}
 					>
 						<option value="auto">{$t('Auto detect')}</option>
-						{#each bibliographyFormats.filter((choice) => choice.importable) as choice (choice.value)}
-							<option value={choice.value}>{$t(choice.label)}</option>
+						{#each importFormats as choice (choice.value)}
+							<option value={choice.value}>{choice.label}</option>
 						{/each}
 					</select></label
 				>

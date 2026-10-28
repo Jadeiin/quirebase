@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it, vi } from 'vitest';
+import { Blob as NodeBlob } from 'node:buffer';
 
 import {
 	apiRequest,
 	createWorkspaceApi,
 	DownloadCancelledError,
+	downloadGeneratedFile,
 	downloadFilename,
 	onAuthenticationRequired,
 	onWorkspaceUnavailable,
@@ -14,6 +16,42 @@ import {
 } from './client';
 
 const workspaceApi = createWorkspaceApi('workspace-1');
+
+describe('locally generated downloads', () => {
+	it('opens the picker before generating a file and streams the result to it', async () => {
+		vi.stubGlobal('Blob', NodeBlob);
+		const events: string[] = [];
+		const write = vi.fn();
+		const close = vi.fn();
+		vi.stubGlobal(
+			'showSaveFilePicker',
+			vi.fn(async () => {
+				events.push('picker');
+				return { createWritable: async () => ({ write, close }) };
+			})
+		);
+		await downloadGeneratedFile('references.enw', async () => {
+			events.push('convert');
+			return new Blob(['%0 Journal Article\n%T Example']);
+		});
+		expect(events).toEqual(['picker', 'convert']);
+		expect(write).toHaveBeenCalled();
+		expect(close).toHaveBeenCalledOnce();
+	});
+	it('does not fetch or convert after the user cancels the save picker', async () => {
+		vi.stubGlobal(
+			'showSaveFilePicker',
+			vi.fn(async () => {
+				throw new DOMException('Cancelled', 'AbortError');
+			})
+		);
+		const generate = vi.fn();
+		await expect(downloadGeneratedFile('references.bib', generate)).rejects.toBeInstanceOf(
+			DownloadCancelledError
+		);
+		expect(generate).not.toHaveBeenCalled();
+	});
+});
 
 describe('apiRequest', () => {
 	it('uses the shared API and browser credentials without a CSRF token', async () => {

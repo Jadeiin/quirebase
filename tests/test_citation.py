@@ -219,14 +219,14 @@ async def test_standard_export_applies_citation_key_formula_to_keyless_items(asy
             credit for credit in item.work["contributors"] if "Author" in credit["roles"]
         ],
     }
-    contents, _media_type, _filename = format_standard_export(
+    exported = format_standard_export(
         [item],
-        "bibtex",
+        "csl-json",
         options=BibliographyExportOptions(
             citation_key_formula="auth.lower + year", citation_key_force_ascii=True
         ),
     )
-    assert "@article{doe2025," in contents
+    assert exported.records[0]["id"] == exported.records[0]["citation-key"] == "doe2025"
 
 
 @pytest.mark.anyio
@@ -234,7 +234,7 @@ async def test_standard_export_rejects_invalid_citation_key_formula(async_db):
     with pytest.raises(ValidationFailure):
         format_standard_export(
             [await _async_item(async_db)],
-            "bibtex",
+            "csl-json",
             options=BibliographyExportOptions(citation_key_formula="auth + unknown"),
         )
 
@@ -270,7 +270,7 @@ def test_builtin_style_selection_reuses_one_catalog_snapshot(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_citation_copy_endpoint_accepts_export_options(
+async def test_citation_json_endpoint_accepts_export_options(
     async_db, async_session_factory, tmp_path, monkeypatch
 ):
     from test_http import authenticated_async_client
@@ -282,13 +282,13 @@ async def test_citation_copy_endpoint_accepts_export_options(
     )
     try:
         response = await client.get(
-            f"/api/v1/workspaces/{item.workspace_id}/items/{item.id}/bibliography/content",
-            params={"file_format": "bibtex", "include_abstract": "false"},
+            f"/api/v1/workspaces/{item.workspace_id}/items/{item.id}/bibliography",
+            params={"file_format": "csl-json", "include_abstract": "false"},
         )
         assert response.status_code == 200
-        assert response.headers["content-type"] == "text/plain; charset=utf-8"
-        assert "abstract" not in response.text
-        assert "title = {Paper}" in response.text
+        assert response.headers["content-type"] == "application/json"
+        assert response.json()["records"][0]["title"] == "Paper"
+        assert "abstract" not in response.json()["records"][0]
     finally:
         await client.aclose()
         get_settings.cache_clear()

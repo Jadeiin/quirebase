@@ -1213,15 +1213,15 @@ async def test_content_media_types_at_runtime(
         assert cite_html.status_code == 200
         assert "text/html" in cite_html.headers["content-type"]
         bib_resp = await client.get(
-            f"{workspace_base}/items/{item_id}/bibliography?file_format=bibtex"
+            f"{workspace_base}/items/{item_id}/bibliography?file_format=csl-json"
         )
         assert bib_resp.status_code == 200
-        assert "application/x-bibtex" in bib_resp.headers["content-type"]
+        assert bib_resp.json()["format"] == "csl-json"
         ris_resp = await client.get(
-            f"{workspace_base}/items/{item_id}/bibliography?file_format=ris"
+            f"{workspace_base}/items/{item_id}/bibliography?file_format=commonmeta"
         )
         assert ris_resp.status_code == 200
-        assert "application/x-research-info-systems" in ris_resp.headers["content-type"]
+        assert ris_resp.json()["format"] == "commonmeta"
         ga_key = "attachments/ga.jpg"
         await store.put(ga_key, b"\xff\xd8\xff test")
         ga_attachment = Attachment(

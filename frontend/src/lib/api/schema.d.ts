@@ -1719,23 +1719,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/workspaces/{workspace_id}/items/{item_id}/bibliography/content': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/** Copy Citation */
-		get: operations['citations.copy_citation'];
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
 	'/api/v1/workspaces/{workspace_id}/items/{item_id}/citation/content': {
 		parameters: {
 			query?: never;
@@ -3025,10 +3008,41 @@ export interface components {
 			/** Full Name */
 			full_name: string;
 		};
+		/** BibliographyDiagnosticRequest */
+		BibliographyDiagnosticRequest: {
+			/** Message */
+			message: string;
+			/**
+			 * Severity
+			 * @enum {string}
+			 */
+			severity: 'warning' | 'error';
+			/** Row */
+			row?: number | null;
+			/** Code */
+			code?: string | null;
+		};
+		/** BibliographyExport */
+		BibliographyExport: {
+			/**
+			 * Format
+			 * @enum {string}
+			 */
+			format: 'csl-json' | 'commonmeta' | 'csl';
+			/** Records */
+			records: {
+				[key: string]: unknown;
+			}[];
+			/** Content */
+			content: string | null;
+		};
 		/** BibliographyExportRequest */
 		BibliographyExportRequest: {
-			/** File Format */
-			file_format: string;
+			/**
+			 * File Format
+			 * @enum {string}
+			 */
+			file_format: 'csl-json' | 'commonmeta' | 'csl';
 			/**
 			 * Style
 			 * @default apa
@@ -3040,32 +3054,31 @@ export interface components {
 			 */
 			include_abstract: boolean;
 			/**
-			 * Preserve Case
-			 * @default false
-			 */
-			preserve_case: boolean;
-			/**
-			 * Encoding
-			 * @default unicode
-			 */
-			encoding: string;
-			/**
 			 * Doi Policy
 			 * @default include
+			 * @enum {string}
 			 */
-			doi_policy: string;
+			doi_policy: 'include' | 'omit';
 			/**
 			 * Url Policy
 			 * @default include
+			 * @enum {string}
 			 */
-			url_policy: string;
+			url_policy: 'include' | 'omit' | 'omit_when_doi';
 			/** Excluded Fields */
 			excluded_fields?: string[];
 			/**
 			 * Sort By
 			 * @default input
+			 * @enum {string}
 			 */
-			sort_by: string;
+			sort_by: 'input' | 'citation_key' | 'title' | 'published' | 'publication' | 'author';
+			/**
+			 * Sort Direction
+			 * @default asc
+			 * @enum {string}
+			 */
+			sort_direction: 'asc' | 'desc';
 			/**
 			 * Citation Key Formula
 			 * @default
@@ -3078,6 +3091,54 @@ export interface components {
 			citation_key_force_ascii: boolean;
 			/** Item Ids */
 			item_ids?: string[];
+		};
+		/** BibliographyImportRequest */
+		BibliographyImportRequest: {
+			/**
+			 * Format
+			 * @enum {string}
+			 */
+			format: 'csl-json' | 'commonmeta';
+			/** Records */
+			records: components['schemas']['BibliographyRecordRequest'][];
+			/** Diagnostics */
+			diagnostics: components['schemas']['BibliographyDiagnosticRequest'][];
+			source: components['schemas']['BibliographySourceRequest'];
+		};
+		/** BibliographyImportSource */
+		BibliographyImportSource: {
+			/** Format */
+			format: string;
+			/** Converter */
+			converter: string;
+			/** Version */
+			version: string;
+			/** Filename */
+			filename?: string | null;
+		};
+		/** BibliographyRecordRequest */
+		BibliographyRecordRequest: {
+			/** Data */
+			data: {
+				[key: string]: unknown;
+			};
+			/** Row */
+			row: number;
+			/** Citation Key */
+			citation_key?: string | null;
+			/** Source Id */
+			source_id?: string | null;
+		};
+		/** BibliographySourceRequest */
+		BibliographySourceRequest: {
+			/** Format */
+			format: string;
+			/** Converter */
+			converter: string;
+			/** Version */
+			version: string;
+			/** Filename */
+			filename?: string | null;
 		};
 		/** BreakGlassReadRequest */
 		BreakGlassReadRequest: {
@@ -4034,6 +4095,13 @@ export interface components {
 		ImportCandidatePreview: {
 			metadata: components['schemas']['Work'];
 			source?: components['schemas']['ImportSource'] | null;
+			/** Row */
+			row?: number | null;
+			/** Source Id */
+			source_id?: string | null;
+			/** Citation Key */
+			citation_key?: string | null;
+			bibliography_source?: components['schemas']['BibliographyImportSource'] | null;
 		};
 		/** ImportDiagnostic */
 		ImportDiagnostic: {
@@ -6365,16 +6433,6 @@ export interface components {
 			id: string;
 			/** Version */
 			version?: number | null;
-		};
-		/** Body_imports.stage_bibliography_import */
-		stage_bibliography_import: {
-			/** Bibliography */
-			bibliography: string;
-			/**
-			 * File Format
-			 * @default auto
-			 */
-			file_format: string;
 		};
 		/** Body_imports.stage_pdf_import */
 		stage_pdf_import: {
@@ -9790,11 +9848,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'text/plain': string;
-					'application/x-bibtex': string;
-					'application/x-research-info-systems': string;
-					'application/vnd.citationstyles.csl+json': string;
-					'application/vnd.commonmeta+json': string;
+					'application/json': components['schemas']['BibliographyExport'];
 				};
 			};
 			/** @description Unprocessable Content */
@@ -9864,8 +9918,16 @@ export interface operations {
 	'library_exports.export_library_bibliography': {
 		parameters: {
 			query: {
-				file_format: string;
+				file_format: 'csl-json' | 'commonmeta' | 'csl';
 				style?: string;
+				include_abstract?: boolean;
+				doi_policy?: 'include' | 'omit';
+				url_policy?: 'include' | 'omit' | 'omit_when_doi';
+				excluded_fields?: string[];
+				sort_by?: 'input' | 'citation_key' | 'title' | 'published' | 'publication' | 'author';
+				sort_direction?: 'asc' | 'desc';
+				citation_key_formula?: string;
+				citation_key_force_ascii?: boolean;
 			};
 			header?: never;
 			path: {
@@ -9881,11 +9943,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'text/plain': string;
-					'application/x-bibtex': string;
-					'application/x-research-info-systems': string;
-					'application/vnd.citationstyles.csl+json': string;
-					'application/vnd.commonmeta+json': string;
+					'application/json': components['schemas']['BibliographyExport'];
 				};
 			};
 			/** @description Unprocessable Content */
@@ -9919,7 +9977,7 @@ export interface operations {
 		};
 		requestBody: {
 			content: {
-				'multipart/form-data': components['schemas']['stage_bibliography_import'];
+				'application/json': components['schemas']['BibliographyImportRequest'];
 			};
 		};
 		responses: {
@@ -11519,15 +11577,14 @@ export interface operations {
 	'citations.export_item_bibliography': {
 		parameters: {
 			query: {
-				file_format: string;
+				file_format: 'csl-json' | 'commonmeta' | 'csl';
 				style?: string;
 				include_abstract?: boolean;
-				preserve_case?: boolean;
-				encoding?: string;
-				doi_policy?: string;
-				url_policy?: string;
+				doi_policy?: 'include' | 'omit';
+				url_policy?: 'include' | 'omit' | 'omit_when_doi';
 				excluded_fields?: string[];
-				sort_by?: string;
+				sort_by?: 'input' | 'citation_key' | 'title' | 'published' | 'publication' | 'author';
+				sort_direction?: 'asc' | 'desc';
 				citation_key_formula?: string;
 				citation_key_force_ascii?: boolean;
 			};
@@ -11546,64 +11603,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'text/plain': string;
-					'application/x-bibtex': string;
-					'application/x-research-info-systems': string;
-					'application/vnd.citationstyles.csl+json': string;
-					'application/vnd.commonmeta+json': string;
-				};
-			};
-			/** @description Unprocessable Content */
-			422: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['ApiErrorView'];
-				};
-			};
-			/** @description Default Response */
-			default: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['ApiErrorView'];
-				};
-			};
-		};
-	};
-	'citations.copy_citation': {
-		parameters: {
-			query?: {
-				file_format?: string;
-				style?: string;
-				include_abstract?: boolean;
-				preserve_case?: boolean;
-				encoding?: string;
-				doi_policy?: string;
-				url_policy?: string;
-				excluded_fields?: string[];
-				sort_by?: string;
-				citation_key_formula?: string;
-				citation_key_force_ascii?: boolean;
-			};
-			header?: never;
-			path: {
-				workspace_id: string;
-				item_id: string;
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description Successful Response */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'text/plain': string;
+					'application/json': components['schemas']['BibliographyExport'];
 				};
 			};
 			/** @description Unprocessable Content */

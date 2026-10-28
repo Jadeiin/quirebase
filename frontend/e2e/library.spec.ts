@@ -394,7 +394,10 @@ test('adding a Library Item invalidates a previously opened Project', async ({ p
 	await expect(page.getByText('Newly added Item')).toBeVisible();
 });
 
-for (const workspaceId of ['workspace-1', 'workspace-2']) {
+for (const [workspaceId, sortBy] of [
+	['workspace-1', 'published'],
+	['workspace-2', 'publication']
+] as const) {
 	test(`saved export preferences flow into Library and Item bibliography requests in ${workspaceId}`, async ({
 		page
 	}) => {
@@ -434,10 +437,11 @@ for (const workspaceId of ['workspace-1', 'workspace-2']) {
 			.getByRole('combobox', { name: 'BibTeX character representation' })
 			.selectOption('latex');
 		await page.getByRole('checkbox', { name: 'Preserve BibTeX title case' }).check();
-		await page.getByRole('combobox', { name: 'Output sorting' }).selectOption('author');
+		await page.getByRole('combobox', { name: 'Output sorting' }).selectOption(sortBy);
+		await page.getByRole('combobox', { name: 'Sort direction' }).selectOption('desc');
 		await page.getByRole('combobox', { name: 'DOI policy' }).selectOption('omit');
 		await page.getByRole('combobox', { name: 'URL policy' }).selectOption('omit_when_doi');
-		await page.getByRole('textbox', { name: 'Excluded fields' }).fill('abstract, publisher');
+		await page.getByRole('textbox', { name: 'Excluded CSL fields' }).fill('abstract, publisher');
 		await expect
 			.poll(() =>
 				page.evaluate(
@@ -454,14 +458,23 @@ for (const workspaceId of ['workspace-1', 'workspace-2']) {
 				doiPolicy: 'omit',
 				urlPolicy: 'omit_when_doi',
 				excludedFields: 'abstract, publisher',
-				sortBy: 'author'
+				sortBy,
+				sortDirection: 'desc'
 			});
 		await page.reload();
-		await page.getByRole('tab', { name: 'BibTeX', exact: true }).click();
+		await page.getByRole('tab', { name: 'Bibliography file options', exact: true }).click();
 		await expect(
 			page.getByRole('combobox', { name: 'BibTeX character representation' })
 		).toHaveValue('latex');
 		await expect(page.getByRole('checkbox', { name: 'Preserve BibTeX title case' })).toBeChecked();
+		await expect(page.getByRole('combobox', { name: 'Output sorting' })).toHaveValue(sortBy);
+		await expect(page.getByRole('combobox', { name: 'Sort direction' })).toHaveValue('desc');
+		await expect(
+			page.getByRole('combobox', { name: 'Output sorting' }).getByRole('option', {
+				name: sortBy === 'published' ? 'Publication date' : 'Publication',
+				exact: true
+			})
+		).toHaveAttribute('value', sortBy);
 
 		let exportBody: Record<string, unknown> | null = null;
 		await page.route(`**/api/v1/workspaces/${workspaceId}/items*`, (route) =>
@@ -493,8 +506,18 @@ for (const workspaceId of ['workspace-1', 'workspace-2']) {
 		await page.route(`**/api/v1/workspaces/${workspaceId}/items/bibliography`, (route) => {
 			exportBody = route.request().postDataJSON();
 			return route.fulfill({
-				body: '@article{Reader2026}',
-				headers: { 'Content-Disposition': 'attachment; filename="items.bib"' }
+				json: {
+					format: 'csl-json',
+					content: null,
+					records: [
+						{
+							id: 'Reader2026',
+							'citation-key': 'Reader2026',
+							type: 'article-journal',
+							title: 'Exportable'
+						}
+					]
+				}
 			});
 		});
 
@@ -505,14 +528,13 @@ for (const workspaceId of ['workspace-1', 'workspace-2']) {
 		await expect
 			.poll(() => exportBody)
 			.toMatchObject({
-				file_format: 'bibtex',
+				file_format: 'csl-json',
 				style: workspaceId === 'workspace-1' ? 'custom-style-1' : 'apa',
 				include_abstract: false,
-				encoding: 'latex',
-				preserve_case: true,
 				doi_policy: 'omit',
 				url_policy: 'omit_when_doi',
-				sort_by: 'author',
+				sort_by: sortBy,
+				sort_direction: 'desc',
 				excluded_fields: ['abstract', 'publisher']
 			});
 
@@ -539,10 +561,22 @@ for (const workspaceId of ['workspace-1', 'workspace-2']) {
 		await page.route(`**/api/v1/workspaces/${workspaceId}/items/item-1/bibliography?*`, (route) => {
 			itemParameters = new URL(route.request().url()).searchParams;
 			return route.fulfill({
-				body: '@article{Reader2026}',
-				headers: { 'Content-Disposition': 'attachment; filename="item.bib"' }
+				json: {
+					format: 'csl-json',
+					content: null,
+					records: [
+						{
+							id: 'Reader2026',
+							'citation-key': 'Reader2026',
+							type: 'article-journal',
+							title: 'Exportable'
+						}
+					]
+				}
 			});
 		});
+		expect(exportBody).not.toHaveProperty('encoding');
+		expect(exportBody).not.toHaveProperty('preserve_case');
 		await page.goto(`/workspace/${workspaceId}/item/item-1`);
 		await page.getByRole('button', { name: 'Export', exact: true }).click();
 		await page.getByRole('button', { name: 'Download file' }).click();
@@ -550,12 +584,13 @@ for (const workspaceId of ['workspace-1', 'workspace-2']) {
 			.poll(() => itemParameters?.get('style'))
 			.toBe(workspaceId === 'workspace-1' ? 'custom-style-1' : 'apa');
 		expect(Object.fromEntries(itemParameters!)).toMatchObject({
-			encoding: 'latex',
-			preserve_case: 'true',
 			doi_policy: 'omit',
 			url_policy: 'omit_when_doi',
-			sort_by: 'author'
+			sort_by: sortBy,
+			sort_direction: 'desc'
 		});
+		expect(itemParameters!.has('encoding')).toBe(false);
+		expect(itemParameters!.has('preserve_case')).toBe(false);
 		expect(itemParameters!.getAll('excluded_fields')).toEqual(['abstract', 'publisher']);
 	});
 }

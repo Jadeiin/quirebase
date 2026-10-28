@@ -1,3 +1,28 @@
+from quirebase.library import (
+    BibliographyImport,
+    BibliographyImportRecord,
+    BibliographyImportSource,
+)
+
+
+def bibliography_import(records, file_format="commonmeta", *, citation_keys=None):
+    if isinstance(records, dict):
+        records = [records]
+    return BibliographyImport(
+        format=file_format,
+        records=tuple(
+            BibliographyImportRecord(
+                data=record,
+                row=row,
+                citation_key=citation_keys[row - 1] if citation_keys else None,
+            )
+            for row, record in enumerate(records, 1)
+        ),
+        diagnostics=(),
+        source=BibliographyImportSource(file_format, "test", "1"),
+    )
+
+
 def pdf_import_batch_data(pending_records: list[dict]) -> dict:
     from uuid import uuid4
 

@@ -46,11 +46,13 @@ class FakeRuntime:
         self.closed = True
 
 
-@pytest.mark.parametrize("file_format", ["json", "bibtex"])
+@pytest.mark.parametrize("file_format", ["json", "csl-json"])
 def test_openalex_doi_lookup_keeps_input_separate_from_returned_identities(file_format, capsys):
     payload = {
         "id": "https://openalex.org/W1230000000",
         "display_name": "Resolved Item",
+        "type": "article",
+        "primary_location": {"raw_type": "journal-article"},
         "doi": "https://doi.org/10.1000/Canonical",
     }
     exchange = MockExchange(lambda request: TransportResponse(200, json.dumps(payload).encode()))
@@ -74,8 +76,7 @@ def test_openalex_doi_lookup_keeps_input_separate_from_returned_identities(file_
             ("doi", "10.1000/canonical"),
         }
     else:
-        assert "doi = {10.1000/canonical}" in output
-        assert "doi = {10.1000/canonical}" in output
+        assert json.loads(output)[0]["DOI"] == "10.1000/canonical"
 
 
 def test_lookup_outputs_candidate_as_json_and_closes_runtime(capsys, monkeypatch):
@@ -167,8 +168,6 @@ def test_search_maps_all_options_to_one_runtime_query(capsys):
 @pytest.mark.parametrize(
     ("file_format", "expected"),
     [
-        ("bibtex", "@article{Doe2025Api"),
-        ("ris", "TY  - JOUR"),
         ("csl-json", "article-journal"),
         ("commonmeta", "JournalArticle"),
     ],
@@ -223,14 +222,15 @@ def test_search_export_disambiguates_duplicate_generated_keys(capsys):
         "crossref",
         "same work",
         "--format",
-        "bibtex",
+        "csl-json",
         "--omit-abstract",
     ])
     asyncio.run(_run(args, lambda config: FakeRuntime(config, page)))
     output = capsys.readouterr().out
-    assert "@article{Doe2025Same," in output
-    assert "@article{Doe2025Samea," in output
-    assert "title = {The Same Work}" in output
+    entries = json.loads(output)
+    assert [entry["id"] for entry in entries] == ["Doe2025Same", "Doe2025Samea"]
+    assert all(entry["citation-key"] == entry["id"] for entry in entries)
+    assert all(entry["title"] == "The Same Work" for entry in entries)
 
 
 @pytest.mark.parametrize(("error", "exit_code"), [(CandidateNotFound("no result"), 3)])

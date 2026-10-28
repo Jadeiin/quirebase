@@ -157,25 +157,18 @@ def test_openapi_media_type_contracts() -> None:
     """Verify that multi-content-type endpoints expose all runtime media types in OpenAPI."""
     paths = OPENAPI.get("paths", {})
 
-    bib_expected = {
-        "text/plain",
-        "application/x-bibtex",
-        "application/x-research-info-systems",
-        "application/vnd.commonmeta+json",
-        "application/vnd.citationstyles.csl+json",
-    }
     for bib_path, method in [
         ("/api/v1/workspaces/{workspace_id}/items/{item_id}/bibliography", "get"),
         ("/api/v1/workspaces/{workspace_id}/items/bibliography", "post"),
         ("/api/v1/workspaces/{workspace_id}/bibliography", "get"),
     ]:
         content = paths[bib_path][method]["responses"]["200"]["content"]
-        assert set(content.keys()) == bib_expected, f"Mismatched media types in {bib_path}"
+        assert set(content) == {"application/json"}
+        assert content["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/BibliographyExport"
+        }
 
-    bib_copy_content = paths[
-        "/api/v1/workspaces/{workspace_id}/items/{item_id}/bibliography/content"
-    ]["get"]["responses"]["200"]["content"]
-    assert set(bib_copy_content.keys()) == {"text/plain"}
+    assert "/api/v1/workspaces/{workspace_id}/items/{item_id}/bibliography/content" not in paths
 
     citation_content = paths["/api/v1/workspaces/{workspace_id}/items/{item_id}/citation/content"][
         "get"

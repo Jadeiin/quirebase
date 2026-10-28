@@ -25,9 +25,9 @@ if TYPE_CHECKING:
 
 
 def _record(message: dict, identifier: Identifier) -> CandidateRecord:
-    # UPSTREAM(commonmeta-py 0.309): Crossref links without optional content-type raise KeyError.
+    # UPSTREAM(commonmeta-py 0.311): Crossref links without optional content-type raise KeyError.
     payload = message | {"link": [{"content-type": None, **row} for row in message.get("link", [])]}
-    # UPSTREAM(commonmeta-py 0.309): the reader indexes license[0] even for an empty array.
+    # UPSTREAM(commonmeta-py 0.311): the reader indexes license[0] even for an empty array.
     # An empty Crossref collection carries no license to convert.
     if payload.get("license") == []:
         payload.pop("license")

@@ -12,7 +12,7 @@ from quirebase.models import Item, User
 pytestmark = [pytest.mark.anyio, pytest.mark.shared_postgres]
 
 
-@pytest.mark.parametrize("file_format", ["bibtex", "ris", "csl-json", "commonmeta", "csl"])
+@pytest.mark.parametrize("file_format", ["csl-json", "commonmeta", "csl"])
 @pytest.mark.parametrize("keys", [["ManualKey", "ManualKey"], ["Café", "Cafe\u0301"]])
 async def test_duplicate_items_export_from_work_in_fresh_session(persistence_db, file_format, keys):
     db = persistence_db
@@ -47,21 +47,23 @@ async def test_duplicate_items_export_from_work_in_fresh_session(persistence_db,
         ids.append(result.item_id)
     db.expunge_all()
     actor = await db.get(User, actor.id)
-    contents, _media_type, _filename = await export_accessible_bibliography(
-        db, actor, workspace_id, file_format
-    )
+    exported = await export_accessible_bibliography(db, actor, workspace_id, file_format)
+    assert exported.format == file_format
     if file_format == "csl":
-        assert "Smith" in contents and "Research 0" in contents and "Research 1" in contents
+        assert exported.records == ()
+        assert "Smith" in exported.content
+        assert "Research 0" in exported.content and "Research 1" in exported.content
     else:
-        records, diagnostics = parse_bibliography_records(contents, file_format)
+        assert exported.content is None
+        records, diagnostics = parse_bibliography_records(json.dumps(exported.records), file_format)
         assert len(records) == 2 and not any(row["severity"] == "error" for row in diagnostics)
         valid_keys = [[keys[0], f"{keys[1]}a"], [keys[1], f"{keys[0]}a"]]
-        if file_format == "bibtex":
-            assert {row.citation_key for row in records} in [set(value) for value in valid_keys]
         if file_format == "csl-json":
             from citeproc.source.json import CiteProcJSON
 
-            entries = json.loads(contents)
-            assert [entry["id"] for entry in entries] in valid_keys
-            assert len(CiteProcJSON(entries)) == 2
+            assert [entry["id"] for entry in exported.records] in valid_keys
+            assert all(entry["id"] == entry["citation-key"] for entry in exported.records)
+            assert len(CiteProcJSON(list(exported.records))) == 2
+        else:
+            assert {entry["id"] for entry in exported.records} == {values["id"]}
     assert [(await db.get(Item, item_id)).citation_key for item_id in ids] == keys

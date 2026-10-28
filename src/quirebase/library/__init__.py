@@ -28,8 +28,8 @@ from quirebase.library.catalog import (
     search_library,
 )
 from quirebase.library.citations import (
-    BIBLIOGRAPHY_MEDIA_TYPES,
     DEFAULT_CITATION_KEY_FORMULA,
+    BibliographyExport,
     BibliographyExportOptions,
     create_custom_citation_style,
     delete_custom_citation_style,
@@ -66,6 +66,10 @@ from quirebase.library.identifiers import (
 )
 from quirebase.library.imports import (
     BatchConflict,
+    BibliographyImport,
+    BibliographyImportDiagnostic,
+    BibliographyImportRecord,
+    BibliographyImportSource,
     ImportBatchPreview,
     commit_import_batch,
     discard_import_batch,
@@ -121,10 +125,14 @@ from quirebase.library.workflows import (
 )
 
 __all__ = [
-    "BIBLIOGRAPHY_MEDIA_TYPES",
     "DEFAULT_CITATION_KEY_FORMULA",
     "BatchConflict",
+    "BibliographyExport",
     "BibliographyExportOptions",
+    "BibliographyImport",
+    "BibliographyImportDiagnostic",
+    "BibliographyImportRecord",
+    "BibliographyImportSource",
     "CandidatePageView",
     "CandidateView",
     "DiscoveryClause",

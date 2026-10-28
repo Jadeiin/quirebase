@@ -13,7 +13,7 @@ from commonmeta.author_utils import HumanName
 from commonmeta_schema import schema_path
 from pydantic import BaseModel, model_serializer, model_validator
 
-from inquiro._commonmeta_adapters import reader_input
+from inquiro._commonmeta_adapters import csl_contributors, reader_input
 from inquiro.identifiers import (
     OPENALEX_PATTERN,
     canonical_doi,
@@ -85,22 +85,14 @@ def read_work(payload: Any, source: str) -> dict[str, Any]:
     except ValueError as error:
         raise InvalidWork(str(error)) from error
     except (AttributeError, IndexError, KeyError, TypeError) as error:
-        # UPSTREAM(commonmeta-py 0.309): readers assume source-specific shapes. Report conversion
+        # UPSTREAM(commonmeta-py 0.311): readers assume source-specific shapes. Report conversion
         # failures at this boundary so one malformed input remains one record.
         raise InvalidWork(f"{source} reader could not convert the record: {error}") from error
     if result is None:
         raise InvalidWork("metadata conversion returned no Work")
     work = json.loads(result)
-    if source == "csl" and payload.get("editor"):
-        # UPSTREAM(commonmeta-py 0.309): the CSL reader assigns Author to editors.
-        from commonmeta.author_utils import get_authors
-        from commonmeta.utils import from_csl
-
-        authors = get_authors(from_csl(payload.get("author", [])))
-        editors = get_authors(from_csl(payload["editor"]))
-        for credit in editors:
-            credit["roles"] = ["Editor"]
-        work["contributors"] = [*authors, *editors]
+    if source == "csl" and (payload.get("author") or payload.get("editor")):
+        work["contributors"] = csl_contributors(payload)
     return work
 
 
@@ -112,23 +104,18 @@ def writer_work(work: dict[str, Any]) -> dict[str, Any]:
 def _writer_work(result: dict[str, Any]) -> dict[str, Any]:
     """Prepare an owned, validated Work snapshot for the upstream writers."""
     if doi := work_doi(result):
-        # UPSTREAM(commonmeta-py 0.309): writers read DOI from id only, ignoring identifiers.
+        # UPSTREAM(commonmeta-py 0.311): writers read DOI from id only, ignoring identifiers.
         # Keep the resolver URI valid without changing the raw DOI selected
         # from the Work; format adapters restore that raw DOI in DOI fields.
         result["id"] = f"https://doi.org/{quote(doi, safe='/')}"
-    container = result.get("container", {})
-    if result["type"] == "JournalArticle" and container.get("title") and not container.get("type"):
-        # UPSTREAM(commonmeta-py 0.309): BibTeX requires the Journal discriminator even
-        # though Work's container permits an omitted discriminator.
-        result["container"] = {**container, "type": "Journal"}
-    # UPSTREAM(commonmeta-py 0.309): name writers prefer Person regardless of type.
+    # UPSTREAM(commonmeta-py 0.311): name writers prefer Person regardless of type.
     # Select on a temporary copy; lossless Commonmeta export keeps both snapshots.
     for credit in result.get("contributors", []):
         credit.pop("organization" if credit["type"] == "Person" else "person", None)
         if credit["type"] == "Person":
             person = credit["person"]
             if person.get("name") and not (person.get("family_name") or person.get("given_name")):
-                # UPSTREAM(commonmeta-py 0.309): writers ignore name-only Person credits.
+                # UPSTREAM(commonmeta-py 0.311): writers ignore name-only Person credits.
                 name = HumanName(person["name"])
                 # A mononym has no split family name, but the text writers
                 # require one. Preserve it as a single output name.
@@ -142,17 +129,24 @@ def _writer_work(result: dict[str, Any]) -> dict[str, Any]:
 
 def contributor_suffix(credit: dict[str, Any]) -> str | None:
     """Recover a suffix from the standard full name without changing stored name parts."""
-    # UPSTREAM(commonmeta-py 0.309): citation writers use name parts and lose
+    # UPSTREAM(commonmeta-py 0.311): citation writers use name parts and lose
     # suffixes retained only in person.name, including PubMed Jr./Sr. credits.
     if credit["type"] != "Person":
         return None
     person = credit.get("person", {})
     if not person.get("name") or not person.get("family_name"):
         return None
-    name = HumanName(person["name"])
-    given = " ".join(part for part in (name.first, name.middle) if part)
-    if name.last == person["family_name"] and given == person.get("given_name", ""):
-        return name.suffix or None
+    expected = " ".join(part for part in (person.get("given_name"), person["family_name"]) if part)
+    if person["name"].startswith((f"{expected} ", f"{expected},")):
+        suffix = person["name"][len(expected) :].lstrip(" ,")
+        # The stored parts already locate the surname. Parsing the whole
+        # name again can mistake given names such as "First" for titles.
+        # Check only the residual suffix against the parser's own rules;
+        # independently edited full names must not invent new suffixes.
+        parts = suffix.replace(",", " ").split()
+        parser = HumanName()
+        if parts and all(parser.is_suffix(part) for part in parts):
+            return suffix
     return None
 
 

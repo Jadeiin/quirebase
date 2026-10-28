@@ -3,9 +3,14 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, File, Form, UploadFile, status
+from fastapi import APIRouter, File, Request, UploadFile, status
 
+from quirebase.core.errors import SizeLimitExceeded
 from quirebase.library import (
+    BibliographyImport,
+    BibliographyImportDiagnostic,
+    BibliographyImportRecord,
+    BibliographyImportSource,
     ImportBatchPreview,
     commit_import_batch,
     discard_import_batch,
@@ -18,7 +23,7 @@ from quirebase.library import (
 from quirebase.operations.settings import get_effective_settings_model
 from quirebase.web.api.common import OkView
 from quirebase.web.api.dependencies import ApiUser, Database
-from quirebase.web.api.import_schemas import IdentifiersImportRequest
+from quirebase.web.api.import_schemas import BibliographyImportRequest, IdentifiersImportRequest
 from quirebase.web.uploads import upload_chunks
 
 router = APIRouter(tags=["Imports"])
@@ -33,11 +38,43 @@ async def stage_bibliography_import(
     workspace_id: UUID,
     user: ApiUser,
     db: Database,
-    bibliography: Annotated[UploadFile, File()],
-    file_format: Annotated[str, Form()] = "auto",
+    data: BibliographyImportRequest,
+    request: Request,
 ):
-    raw = await bibliography.read(5 * 1024 * 1024 + 1)
-    return await stage_import_batch(db, user, workspace_id, raw, file_format)
+    if len(await request.body()) > 10 * 1024 * 1024:
+        raise SizeLimitExceeded("normalized bibliography imports are limited to 10 MiB")
+    return await stage_import_batch(
+        db,
+        user,
+        workspace_id,
+        BibliographyImport(
+            format=data.format,
+            records=tuple(
+                BibliographyImportRecord(
+                    data=record.data,
+                    row=record.row,
+                    citation_key=record.citation_key,
+                    source_id=record.source_id,
+                )
+                for record in data.records
+            ),
+            diagnostics=tuple(
+                BibliographyImportDiagnostic(
+                    message=diagnostic.message,
+                    severity=diagnostic.severity,
+                    row=diagnostic.row,
+                    code=diagnostic.code,
+                )
+                for diagnostic in data.diagnostics
+            ),
+            source=BibliographyImportSource(
+                format=data.source.format,
+                converter=data.source.converter,
+                version=data.source.version,
+                filename=data.source.filename,
+            ),
+        ),
+    )
 
 
 @router.post(

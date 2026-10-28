@@ -343,6 +343,11 @@ msgid "Additional names"
 msgstr "其他姓名"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Additional native BibTeX/BibLaTeX field names to omit after conversion. Entry type and Citation Key cannot be excluded."
+msgstr "在转换后额外排除的 BibTeX/BibLaTeX 原生字段名。不能排除条目类型和引文键。"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Additional titles"
@@ -472,6 +477,11 @@ msgstr "全部来源"
 #: src/lib/features/library/LibraryFilters.svelte
 msgid "All Tags"
 msgstr "全部标签"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Alphabetical"
+msgstr "按字母排序"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/metadata-labels.ts
@@ -627,6 +637,11 @@ msgid "as"
 msgstr "作为"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Ascending"
+msgstr "升序"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Asserted by"
 msgstr "声明来源"
@@ -740,9 +755,24 @@ msgid "Base endpoint"
 msgstr "基础端点"
 
 #. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "Bib.TXT"
+msgstr "Bib.TXT"
+
+#. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "BibLaTeX"
+msgstr "BibLaTeX"
+
+#. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
 msgid "Bibliography"
 msgstr "书目"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Bibliography conversion timed out. Try a smaller file or retry."
+msgstr "书目转换超时。请使用较小的文件或重试。"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/ItemActions.svelte
@@ -758,6 +788,16 @@ msgstr "书目文件"
 #: src/lib/features/account/ExportPreferences.svelte
 msgid "Bibliography file options"
 msgstr "书目文件选项"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Bibliography files must be no larger than 5 MiB."
+msgstr "书目文件不能超过 5 MiB。"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Bibliography files must use UTF-8 encoding. Save the file as UTF-8 and try again."
+msgstr "书目文件必须使用 UTF-8 编码。请另存为 UTF-8 后重试。"
 
 #. js-lingui-explicit-id
 #: src/lib/export-preferences.ts
@@ -919,6 +959,16 @@ msgid "Candidate Records"
 msgstr "候选记录"
 
 #. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "CFF"
+msgstr "CFF"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "CFF export requires exactly one Software or Dataset record. Choose another format for mixed selections."
+msgstr "CFF 导出仅支持单条软件或数据集记录。混合选择请使用其他格式。"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/metadata-labels.ts
 msgid "Chair"
 msgstr "主席"
@@ -1028,6 +1078,11 @@ msgid "Choose files"
 msgstr "选择文件"
 
 #. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Choose Hayagriva explicitly for Typst bibliographies. EndNote XML and formatted reference text are not supported."
+msgstr "导入 Typst 书目时请手动选择 Hayagriva。不支持 EndNote XML 和已排版的参考文献文本。"
+
+#. js-lingui-explicit-id
 #: src/lib/features/account/Account.svelte
 msgid "Choose how Quirebase looks and speaks to you."
 msgstr "选择 Quirebase 的显示与语言方式。"
@@ -1054,6 +1109,7 @@ msgstr "被引次数"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/ExportPreferences.svelte
+#: src/lib/features/import/ImportBatchPreview.svelte
 #: src/lib/features/item/metadata/ItemMetadataSection.svelte
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
 #: src/lib/features/item/schema-editor/SchemaMetadataEditor.svelte
@@ -1275,6 +1331,11 @@ msgid "Content"
 msgstr "内容"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Content options apply before conversion to each output format. Commonmeta retains the complete Work; Citation Styles control rendered sorting."
+msgstr "内容选项在转换为各输出格式前生效。Commonmeta 保留完整的 Work；渲染后的排序由引文样式控制。"
+
+#. js-lingui-explicit-id
 #: src/lib/features/dashboard/Dashboard.svelte
 msgid "Continue reading"
 msgstr "继续阅读"
@@ -1300,6 +1361,11 @@ msgstr "贡献者角色"
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Contributors"
 msgstr "贡献者"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Converter order"
+msgstr "转换器默认顺序"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/ItemActions.svelte
@@ -1436,6 +1502,11 @@ msgstr "创建工作区"
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Created"
 msgstr "创建于"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "CRLF (Windows)"
+msgstr "CRLF（Windows 换行）"
 
 #. js-lingui-explicit-id
 #: src/lib/export-preferences.ts
@@ -1638,6 +1709,11 @@ msgid "Density"
 msgstr "密度"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Descending"
+msgstr "降序"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
 #: src/lib/features/item/schema-editor/labels.ts
 #: src/lib/features/projects/Projects.svelte
@@ -1789,11 +1865,6 @@ msgstr "DOI"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/ExportPreferences.svelte
-msgid "DOI and URL preferences apply to BibTeX, RIS and CSL exports."
-msgstr "DOI 和 URL 偏好适用于 BibTeX、RIS 和 CSL 导出。"
-
-#. js-lingui-explicit-id
-#: src/lib/features/account/ExportPreferences.svelte
 msgid "DOI policy"
 msgstr "DOI 输出策略"
 
@@ -1919,6 +1990,11 @@ msgid "End date"
 msgstr "结束日期"
 
 #. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "EndNote tagged (.enw)"
+msgstr "EndNote 标签格式（.enw）"
+
+#. js-lingui-explicit-id
 #: src/lib/design/DateField.svelte
 msgid "Enter a valid {format} date."
 msgstr "请输入有效的 {format} 日期。"
@@ -1932,6 +2008,11 @@ msgstr "请输入有效的绝对 URI。"
 #: src/lib/features/item/schema-editor/SchemaMetadataEditor.svelte
 msgid "Enter an Item title."
 msgstr "请输入条目标题。"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Enter bibliography data or choose a file."
+msgstr "请输入书目数据或选择文件。"
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
@@ -1971,8 +2052,13 @@ msgstr "不包含"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/ExportPreferences.svelte
-msgid "Excluded fields"
-msgstr "排除字段"
+msgid "Excluded BibTeX fields"
+msgstr "排除的 BibTeX 字段"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Excluded CSL fields"
+msgstr "排除的 CSL 字段"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/schema-editor/labels.ts
@@ -2023,6 +2109,12 @@ msgstr "导出"
 #: src/lib/features/library/BulkActions.svelte
 msgid "Export bibliography"
 msgstr "导出书目"
+
+#. js-lingui-explicit-id
+#: src/lib/features/item/ItemActions.svelte
+#: src/lib/features/library/Library.svelte
+msgid "Export diagnostics"
+msgstr "导出诊断"
 
 #. js-lingui-explicit-id
 #: src/routes/(app)/admin/settings/+page.svelte
@@ -2087,6 +2179,11 @@ msgid "Family name"
 msgstr "姓氏"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Field order"
+msgstr "字段顺序"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/metadata-labels.ts
 msgid "Figure"
 msgstr "图表"
@@ -2142,6 +2239,11 @@ msgstr "正式分析"
 #: src/lib/features/library/BulkActions.svelte
 msgid "Format"
 msgstr "格式"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Four spaces"
+msgstr "四个空格"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/Account.svelte
@@ -2255,6 +2357,11 @@ msgstr "具有译本"
 #: src/lib/features/item/metadata-labels.ts
 msgid "Has version"
 msgstr "具有版本"
+
+#. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "Hayagriva"
+msgstr "Hayagriva"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/Account.svelte
@@ -2377,6 +2484,11 @@ msgid "Import published PDFs"
 msgstr "导入已发表的 PDF"
 
 #. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Import up to 1,000 bibliography records at a time."
+msgstr "每次最多可导入 1,000 条书目记录。"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/metadata-labels.ts
 msgid "Inactive"
 msgstr "非活跃"
@@ -2405,6 +2517,11 @@ msgstr "PDF 下载中包含附件/补充材料"
 #: src/lib/features/item/ItemActions.svelte
 msgid "included"
 msgstr "包含"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Indentation"
+msgstr "缩进"
 
 #. PDF annotation kind: a freehand drawing.
 #. js-lingui-explicit-id
@@ -2804,6 +2921,11 @@ msgid "Legal document"
 msgstr "法律文书"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "LF (Unix)"
+msgstr "LF（Unix 换行）"
+
+#. js-lingui-explicit-id
 #: src/lib/app/navigation.ts
 #: src/lib/features/dashboard/Dashboard.svelte
 #: src/lib/features/item/ItemHeader.svelte
@@ -2867,6 +2989,11 @@ msgstr "浅色主题"
 #: src/lib/domain-labels.ts
 msgid "Line"
 msgstr "直线"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Line endings"
+msgstr "换行符"
 
 #. js-lingui-explicit-id
 #: src/lib/features/library/LibraryTable.svelte
@@ -4093,6 +4220,11 @@ msgid "Preserve BibTeX title case"
 msgstr "保留 BibTeX 标题大小写"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Pretty-print JSON"
+msgstr "格式化 JSON"
+
+#. js-lingui-explicit-id
 #: src/lib/features/library/LibraryTable.svelte
 msgid "Preview"
 msgstr "预览"
@@ -4252,6 +4384,7 @@ msgid "Public"
 msgstr "公开"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
 #: src/lib/features/discovery/Discovery.svelte
 #: src/lib/features/item/metadata/ItemMetadataSection.svelte
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
@@ -4263,6 +4396,7 @@ msgid "Publication"
 msgstr "出版物"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
 #: src/lib/features/discovery/Discovery.svelte
 #: src/lib/features/item/metadata/ItemMetadataSection.svelte
 #: src/lib/features/item/PublicationDateField.svelte
@@ -4425,6 +4559,11 @@ msgid "Rectangle"
 msgstr "矩形"
 
 #. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "Refer / BibIX"
+msgstr "Refer / BibIX"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/schema-editor/labels.ts
 msgid "Reference"
 msgstr "参考文献"
@@ -4465,6 +4604,11 @@ msgstr "请刷新页面以恢复工作区上下文。"
 #: src/lib/features/item/ItemActions.svelte
 msgid "Refresh this record from an upstream identifier."
 msgstr "通过上游标识符刷新此记录。"
+
+#. js-lingui-explicit-id
+#: src/lib/export-preferences.ts
+msgid "RefWorks"
+msgstr "RefWorks"
 
 #. js-lingui-explicit-id
 #: src/lib/features/item/ItemActions.svelte
@@ -4797,6 +4941,8 @@ msgstr "{username} 的角色"
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportBatchPreview.svelte
+#: src/lib/features/item/ItemActions.svelte
+#: src/lib/features/library/Library.svelte
 msgid "Row {row}"
 msgstr "第 {row} 行"
 
@@ -5193,6 +5339,11 @@ msgid "Sort by title"
 msgstr "按标题排序"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Sort direction"
+msgstr "排序方向"
+
+#. js-lingui-explicit-id
 #: src/lib/features/library/LibraryResults.svelte
 msgid "Sort order: {current}. Switch to {next}."
 msgstr "当前排序：{current}。点击切换为{next}。"
@@ -5314,8 +5465,8 @@ msgstr "补充材料：{state}"
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
-msgid "Supports BibTeX, RIS, CSL-JSON, and Commonmeta, up to 5 MiB. Formatted reference text is not supported yet."
-msgstr "支持 BibTeX、RIS、CSL-JSON 和 Commonmeta，最大 5 MiB。暂不支持已排版的参考文献文本。"
+msgid "Supports BibTeX/BibLaTeX, RIS, CSL-JSON, Commonmeta, BibJSON, CFF, EndNote tagged, Hayagriva, Refer, RefWorks, Bib.TXT, YAML, and Zenodo JSON. Up to 5 MiB and 1,000 records."
+msgstr "支持 BibTeX/BibLaTeX、RIS、CSL-JSON、Commonmeta、BibJSON、CFF、EndNote tagged、Hayagriva、Refer、RefWorks、Bib.TXT、YAML 和 Zenodo JSON。文件不超过 5 MiB，最多 1,000 条记录。"
 
 #. js-lingui-explicit-id
 #: src/lib/features/workspaces/WorkspaceMembers.svelte
@@ -5347,6 +5498,11 @@ msgstr "从“全工作区”切换后，你会成为首位参与者。"
 #: src/lib/app/navigation.ts
 msgid "System theme"
 msgstr "跟随系统"
+
+#. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Tab"
+msgstr "制表符"
 
 #. js-lingui-explicit-id
 #: src/lib/features/library/LibraryTable.svelte
@@ -5445,6 +5601,11 @@ msgstr "技术信息"
 #: src/lib/features/workspaces/WorkspaceMembers.svelte
 msgid "Terminate"
 msgstr "终止成员关系"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "The converted bibliography is too large. Split the file and try again."
+msgstr "转换后的书目过大。请拆分文件后重试。"
 
 #. js-lingui-explicit-id
 #: src/lib/api/errors.ts
@@ -5689,6 +5850,11 @@ msgid "Try a different Library Search."
 msgstr "请尝试其他文献库搜索条件。"
 
 #. js-lingui-explicit-id
+#: src/lib/features/account/ExportPreferences.svelte
+msgid "Two spaces"
+msgstr "两个空格"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/overview/ItemOverviewSection.svelte
 #: src/lib/features/item/schema-editor/labels.ts
 #: src/lib/features/library/LibraryActiveFilters.svelte
@@ -5747,6 +5913,11 @@ msgid "Unable to confirm whether you joined. Check status before trying again."
 msgstr "暂时无法确认是否已加入。请先核实状态，再重试。"
 
 #. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Unable to convert the bibliography. Try again."
+msgstr "无法转换书目，请重试。"
+
+#. js-lingui-explicit-id
 #: src/lib/features/workspaces/WorkspaceInvitations.svelte
 msgid "Unable to copy the invitation link. Select and copy it manually."
 msgstr "无法复制邀请链接，请手动选择并复制。"
@@ -5770,6 +5941,11 @@ msgstr "无法创建令牌"
 #: src/lib/features/tools/Tools.svelte
 msgid "Unable to delete Citation Style"
 msgstr "无法删除引文样式"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Unable to detect the bibliography format. Choose the file format and try again."
+msgstr "无法识别书目格式。请选择文件格式后重试。"
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
@@ -5924,6 +6100,11 @@ msgstr "无法打开此条目分区。"
 #: src/lib/pdf/EmbeddedPdfViewer.svelte
 msgid "Unable to open this PDF."
 msgstr "无法打开此 PDF。"
+
+#. js-lingui-explicit-id
+#: src/lib/features/import/ImportWorkspace.svelte
+msgid "Unable to parse this bibliography. Check the file format and syntax."
+msgstr "无法解析此书目。请检查文件格式和语法。"
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
@@ -6083,8 +6264,8 @@ msgstr "请使用至少 12 个字符的高强度密码。"
 
 #. js-lingui-explicit-id
 #: src/lib/features/account/ExportPreferences.svelte
-msgid "Use comma-separated native field names. Field exclusions apply only to BibTeX and CSL-JSON; identity and type fields are required."
-msgstr "用逗号分隔格式原生字段名。字段排除仅适用于 BibTeX 和 CSL-JSON；标识和类型字段必须保留。"
+msgid "Use comma-separated CSL-JSON field names for all converted formats, such as abstract, keyword, or publisher. Identity, type, and Citation Key fields are required."
+msgstr "对所有转换格式使用逗号分隔的 CSL-JSON 字段名，例如 abstract、keyword 或 publisher。标识、类型和引文键字段必须保留。"
 
 #. js-lingui-explicit-id
 #: src/lib/features/import/ImportWorkspace.svelte
@@ -6461,7 +6642,11 @@ msgid "Writing review editing"
 msgstr "审阅和修改文稿"
 
 #. js-lingui-explicit-id
-#: src/lib/features/account/ExportPreferences.svelte
+#: src/lib/export-preferences.ts
+msgid "YAML"
+msgstr "YAML"
+
+#. js-lingui-explicit-id
 #: src/lib/features/item/PublicationDateField.svelte
 #: src/lib/features/library/LibraryActiveFilters.svelte
 #: src/lib/features/library/LibraryFilters.svelte

@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from datetime import datetime  # ruff: ignore[typing-only-standard-library-import] - Pydantic resolves preview values
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID, uuid4
 
 from advanced_alchemy.types import FileObject
 from inquiro.bibliography import (
-    SUPPORTED_FORMATS,
-    detect_bibliography_format,
+    BIBLIOGRAPHY_FORMATS,
     parse_bibliography_records,
 )
 from inquiro.identifiers import canonical_doi
@@ -36,7 +36,11 @@ from quirebase.documents.revisions import (
     attach_staged_pdf,
     stage_pdf,
 )
-from quirebase.library.citations import format_csl_export, format_standard_export
+from quirebase.library.citations import (
+    BibliographyExport,
+    format_csl_export,
+    format_standard_export,
+)
 from quirebase.library.providers import lookup_candidate
 from quirebase.library.workflows import request_item_tag_recommendation
 from quirebase.models import ImportBatch, ImportBatchStatus, Item, User
@@ -58,6 +62,38 @@ class BatchConflict(DomainError):
 
 
 @dataclass(frozen=True)
+class BibliographyImportSource:
+    format: str
+    converter: str
+    version: str
+    filename: str | None = None
+
+
+@dataclass(frozen=True)
+class BibliographyImportRecord:
+    data: dict[str, Any]
+    row: int
+    citation_key: str | None = None
+    source_id: str | None = None
+
+
+@dataclass(frozen=True)
+class BibliographyImportDiagnostic:
+    message: str
+    severity: Literal["warning", "error"]
+    row: int | None = None
+    code: str | None = None
+
+
+@dataclass(frozen=True)
+class BibliographyImport:
+    format: Literal["csl-json", "commonmeta"]
+    records: tuple[BibliographyImportRecord, ...]
+    diagnostics: tuple[BibliographyImportDiagnostic, ...]
+    source: BibliographyImportSource
+
+
+@dataclass(frozen=True)
 class ImportSource:
     original_name: str
     size: int | None
@@ -67,6 +103,10 @@ class ImportSource:
 class ImportCandidatePreview:
     metadata: Work
     source: ImportSource | None = None
+    row: int | None = None
+    source_id: str | None = None
+    citation_key: str | None = None
+    bibliography_source: BibliographyImportSource | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +141,12 @@ def _import_batch_preview(batch: ImportBatch, actor_id: UUID) -> ImportBatchPrev
         previews.append(
             ImportCandidatePreview(
                 metadata=metadata,
+                row=record.get("_row"),
+                source_id=record.get("_bibliography_source_id"),
+                citation_key=record.get("citation_key"),
+                bibliography_source=BibliographyImportSource(**record["_bibliography_source"])
+                if "_bibliography_source" in record
+                else None,
                 source=ImportSource(source.metadata["original_name"], source.size)
                 if source is not None
                 else None,
@@ -117,6 +163,9 @@ def _import_batch_preview(batch: ImportBatch, actor_id: UUID) -> ImportBatchPrev
     )
 
 
+MAX_BIBLIOGRAPHY_IMPORT_RECORDS = 1000
+MAX_BIBLIOGRAPHY_IMPORT_DIAGNOSTICS = 2000
+MAX_BIBLIOGRAPHY_IMPORT_BYTES = 10 * 1024 * 1024
 MAX_PDF_IMPORT_FILES = 50
 MAX_IDENTIFIER_IMPORT_ENTRIES = 50
 _WORKFLOW_NOT_LOOKED_UP = object()
@@ -153,29 +202,75 @@ def _pdf_import_inputs(files: list[FileObject]) -> list[dict]:
     ]
 
 
+def _validate_bibliography_import(data: BibliographyImport) -> None:
+    """Enforce the import contract for HTTP and direct Library callers alike."""
+    if data.format not in BIBLIOGRAPHY_FORMATS:
+        raise ValidationFailure("format must be csl-json or commonmeta")
+    if len(data.records) > MAX_BIBLIOGRAPHY_IMPORT_RECORDS:
+        raise ValidationFailure("bibliography imports are limited to 1000 records")
+    if len(data.diagnostics) > MAX_BIBLIOGRAPHY_IMPORT_DIAGNOSTICS:
+        raise ValidationFailure("bibliography imports are limited to 2000 diagnostics")
+
+    def text(value: Any, name: str, limit: int, *, optional: bool = False) -> None:
+        if optional and value is None:
+            return
+        if not isinstance(value, str) or not value.strip() or len(value) > limit:
+            raise ValidationFailure(f"{name} must contain 1 to {limit} characters")
+
+    def row(value: Any, *, optional: bool = False) -> None:
+        if optional and value is None:
+            return
+        if type(value) is not int or value < 1:
+            raise ValidationFailure("bibliography row must be a positive integer")
+
+    for name in ("format", "converter", "version"):
+        text(getattr(data.source, name), f"source {name}", 100)
+    text(data.source.filename, "source filename", 1024, optional=True)
+    for record in data.records:
+        row(record.row)
+        text(record.source_id, "source record ID", 1024, optional=True)
+        if not isinstance(record.data, dict) or any(
+            not isinstance(key, str) for key in record.data
+        ):
+            raise ValidationFailure("normalized bibliography data must be a JSON object")
+    for diagnostic in data.diagnostics:
+        row(diagnostic.row, optional=True)
+        if diagnostic.severity not in {"warning", "error"}:
+            raise ValidationFailure("diagnostic severity must be warning or error")
+        text(diagnostic.message, "diagnostic message", 4000)
+        text(diagnostic.code, "diagnostic code", 128, optional=True)
+    try:
+        serialized = json.dumps(asdict(data), ensure_ascii=False, allow_nan=False)
+        size = len(serialized.encode("utf-8"))
+    except (ValueError, TypeError, RecursionError, UnicodeEncodeError) as error:
+        raise ValidationFailure("bibliography import must contain valid JSON values") from error
+    if size > MAX_BIBLIOGRAPHY_IMPORT_BYTES:
+        raise SizeLimitExceeded("normalized bibliography imports are limited to 10 MiB")
+
+
 async def stage_import_batch(
-    db: AsyncSession, user: User, workspace_id: UUID, file_bytes: bytes, file_format: str = "auto"
+    db: AsyncSession, user: User, workspace_id: UUID, data: BibliographyImport
 ) -> ImportBatchPreview:
     await require_workspace_action(db, user, workspace_id, ResourceAction.item_create)
-    if file_format not in {"auto", *SUPPORTED_FORMATS}:
-        raise ValidationFailure("format must be auto, bibtex, ris, csl-json, or commonmeta")
-    if len(file_bytes) > 5 * 1024 * 1024:
-        raise SizeLimitExceeded("bibliography files are limited to 5 MiB")
-    try:
-        contents = file_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError as error:
-        raise ValidationFailure("bibliography must be UTF-8") from error
-    if file_format == "auto":
-        try:
-            file_format = detect_bibliography_format(contents)
-        except ValueError as error:
-            raise ValidationFailure(str(error)) from error
-    typed_records, errors = parse_bibliography_records(contents, file_format)
+    _validate_bibliography_import(data)
     records = []
-    for record in typed_records:
+    errors = [asdict(diagnostic) for diagnostic in data.diagnostics]
+    for record in data.records:
+        typed_records, diagnostics = parse_bibliography_records(
+            json.dumps(record.data, ensure_ascii=False, allow_nan=False), data.format
+        )
+        errors.extend({**diagnostic, "row": record.row} for diagnostic in diagnostics)
+        if not typed_records:
+            continue
         try:
-            values = metadata_write(record.work)
-            records.append({**values, "citation_key": validate_citation_key(record.citation_key)})
+            values = metadata_write(typed_records[0].work)
+            records.append({
+                **values,
+                "citation_key": validate_citation_key(record.citation_key),
+                "_row": record.row,
+                "_bibliography_source_id": record.source_id,
+                "_bibliography_source": asdict(data.source),
+            })
         except ValidationFailure as error:
             errors.append({
                 "row": record.row,
@@ -183,10 +278,16 @@ async def stage_import_batch(
                 "code": "invalid_item",
                 "message": str(error),
             })
+    if not data.records and not errors:
+        errors.append({
+            "severity": "error",
+            "code": "empty_bibliography",
+            "message": "No bibliography records found",
+        })
     batch = ImportBatch(
         workspace_id=workspace_id,
         actor_id=user.id,
-        file_format=file_format,
+        file_format=data.format,
         records=records,
         errors=errors,
     )
@@ -727,6 +828,9 @@ async def commit_import_batch(
     for record in records:
         candidate = dict(record)
         source_id = candidate.pop("_source_id", None)
+        candidate.pop("_row", None)
+        candidate.pop("_bibliography_source_id", None)
+        candidate.pop("_bibliography_source", None)
         pdf = source_files.get(source_id) if source_id is not None else None
         if source_id is not None and (pdf is None or pdf.size is None):
             raise BatchConflict("the candidate has no staged source file")
@@ -811,7 +915,7 @@ async def export_accessible_bibliography(
     file_format: str,
     style_key: str = "apa",
     options: BibliographyExportOptions | None = None,
-) -> tuple[str, str, str]:
+) -> BibliographyExport:
     await require_workspace_action(db, user, workspace_id, ResourceAction.workspace_export)
     items = list(
         await db.scalars(
@@ -833,7 +937,7 @@ async def export_selected_bibliography(
     file_format: str,
     style_key: str = "apa",
     options: BibliographyExportOptions | None = None,
-) -> tuple[str, str, str]:
+) -> BibliographyExport:
     items = await require_accessible_items(db, user, workspace_id, item_ids)
     if file_format == "csl":
         return await format_csl_export(

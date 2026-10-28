@@ -14,6 +14,11 @@
 	import { apiErrorMessage } from '#lib/api/errors.js';
 	import ConfirmDialog from '#lib/design/ConfirmDialog.svelte';
 	import StatusNotice from '#lib/design/StatusNotice.svelte';
+	import Notice from '#lib/design/Notice.svelte';
+	import {
+		BibliographyExportError,
+		type ExportDiagnostic
+	} from '#lib/bibliography/export-types.js';
 	import BulkActions from '#lib/features/library/BulkActions.svelte';
 	import LibraryFilters from '#lib/features/library/LibraryFilters.svelte';
 	import LibraryResults from '#lib/features/library/LibraryResults.svelte';
@@ -76,6 +81,7 @@
 	let exportFormat = $state('bibtex');
 	let error = $state('');
 	let notice = $state('');
+	let exportDiagnostics = $state<ExportDiagnostic[]>([]);
 	let confirmDeleteOpen = $state(false);
 	let deleteInput = $state<LibraryBulkInput | null>(null);
 	let deleteSelectionVersion = 0;
@@ -237,9 +243,10 @@
 		if (!canRunBulkAction(workspace.can, input.action)) return;
 		error = '';
 		notice = '';
+		exportDiagnostics = [];
 		const submittedSelectionVersion = deleteInput ? deleteSelectionVersion : selectionVersion;
 		try {
-			await bulkMutation.mutateAsync({
+			exportDiagnostics = await bulkMutation.mutateAsync({
 				input,
 				afterMutation: () => {
 					if (selectionVersion === submittedSelectionVersion) clearSelection();
@@ -249,7 +256,10 @@
 			notice = $t('Bulk action completed');
 		} catch (reason) {
 			if (isDownloadCancelled(reason)) return;
-			error = apiErrorMessage(reason, $t('Bulk action failed'));
+			error =
+				reason instanceof BibliographyExportError
+					? reason.message
+					: apiErrorMessage(reason, $t('Bulk action failed'));
 		}
 	}
 </script>
@@ -316,6 +326,16 @@
 />
 
 <StatusNotice error={confirmDeleteOpen ? '' : error} {notice} />
+{#if exportDiagnostics.length}<Notice variant="warning">
+		<strong>{$t('Export diagnostics')}</strong>
+		<ul class="mb-0">
+			{#each exportDiagnostics as diagnostic (diagnostic)}<li>
+					{diagnostic.row
+						? $t('Row {row}', { row: String(diagnostic.row) }) + ': '
+						: ''}{diagnostic.message}
+				</li>{/each}
+		</ul>
+	</Notice>{/if}
 
 <LibraryResults
 	{workspaceId}

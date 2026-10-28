@@ -130,13 +130,13 @@ test('identifier Import sends one batch and displays partial failures', async ({
 	await expect(page.getByRole('button', { name: 'Preview metadata' })).toBeEnabled();
 });
 
-test('bibliography Import submits pasted content with automatic format detection', async ({
+test('bibliography Import converts pasted content locally and submits normalized records', async ({
 	page
 }) => {
 	await mockSession(page);
-	let body = '';
+	let body: Record<string, unknown> | undefined;
 	await page.route('**/api/v1/workspaces/workspace-1/imports/bibliography', (route) => {
-		body = route.request().postData() ?? '';
+		body = route.request().postDataJSON();
 		return route.fulfill({
 			status: 201,
 			json: {
@@ -155,9 +155,84 @@ test('bibliography Import submits pasted content with automatic format detection
 		.getByRole('textbox', { name: 'Or paste bibliography data' })
 		.fill('@article{x,title={Pasted record}}');
 	await page.getByRole('button', { name: 'Preview bibliography' }).click();
-	await expect.poll(() => body).toContain('@article{x,title={Pasted record}}');
-	expect(body).toContain('name="file_format"\r\n\r\nauto');
+	await expect
+		.poll(() => body)
+		.toMatchObject({
+			format: 'csl-json',
+			records: [
+				{
+					row: 1,
+					citation_key: 'x',
+					source_id: 'x',
+					data: { id: 'x', title: 'Pasted record', type: 'article-journal' }
+				}
+			],
+			source: { format: 'bibtex', converter: 'Citation.js', version: '0.9.0' }
+		});
+	expect(JSON.stringify(body)).not.toContain('@article');
+	expect(JSON.stringify(body)).not.toContain('_graph');
 	await expect(page.getByRole('button', { name: 'Commit', exact: true })).toBeDisabled();
+});
+
+test('bibliography conversion failures keep input available for retry', async ({ page }) => {
+	await mockSession(page);
+	let submissions = 0;
+	await page.route('**/api/v1/workspaces/workspace-1/imports/bibliography', (route) => {
+		submissions++;
+		return route.fulfill({
+			status: 201,
+			json: {
+				id: 'batch-retry',
+				file_format: 'csl-json',
+				status: 'ready',
+				workflow_id: null,
+				records: [],
+				errors: []
+			}
+		});
+	});
+	await page.goto('/workspace/workspace-1/import');
+	await page.getByRole('tab', { name: 'Bibliography', exact: true }).click();
+	const input = page.getByRole('textbox', { name: 'Or paste bibliography data' });
+	await input.fill('formatted reference text');
+	await page.getByRole('button', { name: 'Preview bibliography' }).click();
+	await expect(page.getByRole('main').getByRole('alert')).toContainText(
+		'Unable to detect the bibliography format'
+	);
+	await expect(input).toHaveValue('formatted reference text');
+	expect(submissions).toBe(0);
+	await input.fill('%0 Journal Article\n%T EndNote record\n%A Smith, Jane\n%D 2024');
+	await page.getByRole('button', { name: 'Preview bibliography' }).click();
+	await expect.poll(() => submissions).toBe(1);
+	await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+});
+
+test('bibliography files reject invalid UTF-8 without submitting damaged metadata', async ({
+	page
+}) => {
+	await mockSession(page);
+	let submissions = 0;
+	await page.route('**/api/v1/workspaces/workspace-1/imports/bibliography', (route) => {
+		submissions++;
+		return route.fulfill({ status: 500 });
+	});
+	await page.goto('/workspace/workspace-1/import');
+	await page.getByRole('tab', { name: 'Bibliography', exact: true }).click();
+	await page.locator('input[name="bibliography"]').setInputFiles({
+		name: 'latin1.bib',
+		mimeType: 'text/plain',
+		buffer: Buffer.concat([
+			Buffer.from('@article{key,title={Garc'),
+			Buffer.from([0xed]),
+			Buffer.from('a}}')
+		])
+	});
+	await page.getByRole('button', { name: 'Preview bibliography' }).click();
+	await expect(page.getByRole('main').getByRole('alert')).toContainText(
+		'Bibliography files must use UTF-8 encoding'
+	);
+	await expect(page.getByRole('button', { name: 'Preview bibliography' })).toBeEnabled();
+	expect(submissions).toBe(0);
 });
 
 test('pending PDF imports refresh until they can be committed', async ({ page }) => {

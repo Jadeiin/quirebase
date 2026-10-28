@@ -88,8 +88,8 @@ and verified atomically.
 
 Current standalone workspace packages are:
 
-- `inquiro`: metadata Provider Search/Lookup, bibliography interchange and CSL citation
-  formatting; it isolates HTTP, bibliography-format, citation-engine and optional style-catalog dependencies.
+- `inquiro`: metadata Provider Search/Lookup, neutral CSL-JSON/Commonmeta interchange and CSL
+  citation formatting; it isolates HTTP, Commonmeta conversion, citation-engine and optional style-catalog dependencies.
 - `rubrica`: keyword extraction, keyphrase ranking and Tag Recommendation computation; it
   isolates YAKE and optional local-model dependencies.
 
@@ -113,15 +113,16 @@ The persistence mapping may import Core, and no other Module may import the CLI.
 ## Commonmeta capability boundary
 
 Inquiro owns the external Work schema, generated neutral types, bounded Provider transport,
-reader/writer orchestration and comparison normalization. Quirebase Library owns Item title/size
+CSL/Commonmeta conversion and comparison normalization. Quirebase Library owns Item title/size
 and Citation Key limits, authorized Workspace lookup, partial merge policy, duplicate suggestions,
 CAS, persistence and ImportBatch recovery. Search uses neutral Work projections only. Frontend
 uses generated HTTP types and the authorized official-schema endpoint. The Web UI Adapter owns
 schema-renderer configuration, localized controls, complete Work drafts and field-error/conflict
 presentation. Its Draft-07 rendering conversion never replaces original-schema validation or
 Library's write policy. Inquiro selects active Contributor entities only in neutral projections
-and temporary writer inputs, preserving complete Work snapshots for persistence and Commonmeta
-export. Neither Inquiro nor commonmeta-py knows Workspace, Item UUID or database identity. See
+and temporary CSL writer inputs, preserving complete Work snapshots for persistence and Commonmeta
+export. The Web UI adapter and its reusable CLI own other local-format parsing and serialization
+through Citation.js. Neither Inquiro nor commonmeta-py knows Workspace, Item UUID or database identity. See
 [ADR 0015](../adr/0015-commonmeta-work-and-duplicate-suggestions.md).
 
 ## Interfaces
@@ -230,6 +231,18 @@ locked external schema and supplies neutral projections; `inquiro.work_models` i
 that schema. Candidate Records contain Work, Provider context and diagnostics. Library owns
 ImportBatch JSON and business merge policy. Inquiro accepts no Quirebase or SQLAlchemy objects.
 The [support matrix](item-metadata-json.md) records explicit upstream conversion restrictions.
+
+Bibliography input accepts normalized CSL-JSON or Commonmeta. The Web UI adapter owns
+Citation.js local-format parsing in a Worker and a command-line adapter sharing the same
+implementation. Library owns normalized import values, limits, source provenance, diagnostics
+and staged confirmation. For export, Library owns authorized Item selection, Citation Key
+allocation, sorting and content policy; its three export APIs return JSON envelopes containing
+CSL-JSON/Commonmeta records or rendered CSL. The Web UI Worker and export CLI share local
+Citation.js writers for the 13 output choices, including BibTeX/BibLaTeX, RIS and EndNote Tagged.
+Inquiro retains only neutral JSON interchange and CSL rendering. No Python raw BibTeX/RIS parser
+or text writer duplicates the client conversion path. See the
+[bibliography input contract](bibliography-import.md), [export contract](bibliography-export.md) and
+[ADR 0016](../adr/0016-normalized-bibliography-import.md).
 
 Scholarly inline Rich Text crosses the Inquiro Interface through one restricted conversion
 operation. Its restricted rendering representation is sanitized HTML containing only `i`, `b`,

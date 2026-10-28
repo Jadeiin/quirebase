@@ -53,7 +53,7 @@ these inputs receive an explicit error when `commonmeta` is selected.
 affiliations. The credit's `type` selects the active entity. PubMed lookup uses EFetch XML for
 complete author names, collective authors and affiliations; its Search adapter uses ESummary.
 Authorless provider records omit the optional contributors collection. Name parsing and suffix
-projections for citation writers operate on temporary copies and never replace stored name fields.
+projections for CSL output operate on temporary copies and never replace stored name fields.
 
 Keywords live in `work.subjects`; delimiters inside a source term remain part of that term.
 `work.url` contains the landing page and `work.files` contains downloadable links and MIME types.
@@ -73,8 +73,8 @@ SHA-256 metadata. Tests can inject
 Bibliography and citation operations live behind `inquiro.bibliography`: Commonmeta Work
 parse/export, Citation Key formulas, styles and CSL rendering. `inquiro.Work` is generated from
 the pinned official Commonmeta schema; `inquiro.work` supplies standard validation and identifier
-comparison helpers. Item persistence, required titles, merging, permissions and duplicate policy
-belong to the host application. See the [support matrix](../../docs/architecture/item-metadata-json.md).
+comparison helpers. Application-specific persistence, required fields, metadata merging,
+authorization and duplicate policy belong to the host application.
 
 ## CLI
 
@@ -88,37 +88,44 @@ $ inquiro search openalex quantum --clause author not Einstein
 ```
 
 `lookup` and `search` default to envelopes containing `work`, `provider`, `lookup_identifier`
-and conversion diagnostics. They can also export BibTeX, RIS, CSL-JSON or Commonmeta:
+and conversion diagnostics. They can also export CSL-JSON or Commonmeta:
 
 ```console
 $ inquiro lookup 10.1016/j.engappai.2025.112079
 $ inquiro lookup 10.1038/s41586-019-1666-5 --format commonmeta
 $ inquiro lookup 10.1038/s41586-019-1666-5 --provider commonmeta --format commonmeta
-$ inquiro search crossref "machine learning" --format bibtex > references.bib
+$ inquiro search crossref "machine learning" --format csl-json > references.json
 ```
 
 External conversion is delegated to commonmeta-py over locally fetched payloads, without
-implicit network resolution. BibTeX/RIS exports with editors are rejected; use Commonmeta or
-CSL-JSON. CSL input and final output use the upstream bundled schema; Work types without a
+implicit network resolution. CSL input and final output use the upstream bundled schema; Work types without a
 valid upstream CSL conversion produce a structured format error. Malformed import records receive
 individual diagnostics while valid siblings remain available. Unsupported custom fields and
 source attributes receive diagnostics on import.
-The pinned release also requires explicit errors for hyphenated RIS values and versioned Software
-CSL output. Temporary conversion guards live in one private Inquiro adapter; independent
-[upstream reproducers and a proposed patch](../../docs/upstream/commonmeta-py-0.309/README.md)
-document their removal criteria. RIS TI/T1 aliases, CSL local keys and conservative date-range
-precision are normalized on temporary input copies.
+The pinned writer's Software-to-book conversion is corrected on the temporary CSL projection,
+preserving the Software type and version before official-schema validation.
+Temporary conversion guards live in one private Inquiro adapter; independent
+[upstream upgrade audit and reproducers](../../docs/upstream/commonmeta-py-0.311/README.md)
+document their removal criteria. CSL local keys and conservative date-range precision are
+normalized on temporary input copies. Bibliography input and output support CSL-JSON and
+Commonmeta. Callers can exchange CSL-JSON with compatible bibliography tools; Commonmeta
+preserves the complete standard Work.
 Bibliography keys are generated and disambiguated within output, without identifier claims.
 
-Bibliography exports accept `--sort-by input|citation_key|author|year|title`,
+Bibliography exports accept `--sort-by input|citation_key|title|published|publication|author`,
+`--sort-direction asc|desc`,
 `--doi-policy include|omit` and `--url-policy include|omit|omit_when_doi`.
 The conditional URL policy checks the Work's DOI even if DOI output is omitted.
-BibTeX also supports `--preserve-case` and `--encoding unicode|latex`; both representations
-escape text safely and preserve inline math. LaTeX mode converts supported characters to
-commands, retaining characters without a known representation. Repeat `--exclude-field FIELD`
-to omit native BibTeX or CSL-JSON fields (required identity/type fields are protected).
-Generic exclusions are unavailable for RIS. All preferences operate on temporary output;
-Commonmeta exports always preserve the complete Work snapshot.
+Repeat `--exclude-field FIELD` to omit official CSL fields, compared without case sensitivity;
+`id`, `type` and `citation-key` are protected. Keys are resolved before sorting. `published`
+compares the complete available calendar date, retaining year/month precision and treating
+timestamps on the same date equally. `publication` uses the Container title. `author` selects
+the first named Author, then Editor, using a Person's family name, complete name or given name,
+or an Organization's literal name. Title, publication and author compare original strings in
+case-sensitive binary order; Citation Keys use casefold comparison. Missing values sort last in
+both directions, and ties retain input order. Input-order exports ignore sort direction. All
+preferences operate on temporary output. Commonmeta preserves the complete Work snapshot and rejects
+content-trimming options; sorting and Citation Key options remain available.
 
 `python -m inquiro` provides the same interface. Known errors are JSON on stderr and use exit code
 2 for invalid requests, 3 for a missing Candidate Record, and 4 for an unavailable Provider.
@@ -128,6 +135,6 @@ Provider credentials and identity settings are read from `INQUIRO_CONTACT_EMAIL`
 `INQUIRO_IEEE_API_KEY`. OpenAlex PDF acquisition requires its API key because the content endpoint
 is metered; ordinary OpenAlex metadata lookup remains available without one.
 
-Commonmeta owns bibliographic classifications and format mappings. Quirebase maintains no
-parallel bibliography schema or type registry. Regenerate the Python contract from the locked
-schema with `uv run python scripts/generate-commonmeta-models.py` at the repository root.
+Commonmeta owns bibliographic classifications and format mappings. Inquiro's Python Work
+contract is generated from the pinned official schema, without a parallel bibliography schema
+or type registry.

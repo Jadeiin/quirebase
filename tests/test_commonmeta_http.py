@@ -1,7 +1,6 @@
 from copy import deepcopy
 from uuid import uuid4
 
-import bibtexparser
 import pytest
 from inquiro.work import validate_work
 from sqlalchemy import select
@@ -12,7 +11,7 @@ from quirebase.models import AuditEvent, Item
 pytestmark = pytest.mark.anyio
 
 
-@pytest.mark.parametrize("endpoint", ["download", "content", "selection"])
+@pytest.mark.parametrize("endpoint", ["item", "workspace", "selection"])
 async def test_export_preferences_apply_across_http_entry_points(
     async_db, async_session_factory, tmp_path, monkeypatch, endpoint
 ):
@@ -29,9 +28,7 @@ async def test_export_preferences_apply_across_http_entry_points(
         "url": "https://example.org/article",
     }
     options = {
-        "file_format": "bibtex",
-        "preserve_case": True,
-        "encoding": "latex",
+        "file_format": "csl-json",
         "doi_policy": "omit",
         "url_policy": "omit",
         "sort_by": "author",
@@ -46,14 +43,20 @@ async def test_export_preferences_apply_across_http_entry_points(
                 f"{base}/bibliography", json={"item_ids": [created.json()["id"]], **options}
             )
         else:
-            suffix = "/content" if endpoint == "content" else ""
-            response = await client.get(f"{item_path}/bibliography{suffix}", params=options)
+            path = (
+                f"/api/v1/workspaces/{seed.workspace_id}/bibliography"
+                if endpoint == "workspace"
+                else f"{item_path}/bibliography"
+            )
+            response = await client.get(path, params=options)
         assert response.status_code == 200, response.text
-        entry = bibtexparser.loads(response.text).entries[0]
-        assert entry["ID"] == "Manual"
-        assert entry["title"].startswith(r"{\textit{DNA}")
-        assert "café" not in entry["title"] and r"\&" in entry["title"]
-        assert not {"doi", "url", "abstract", "publisher"}.intersection(entry)
+        exported = response.json()
+        assert exported["format"] == "csl-json" and exported["content"] is None
+        entry = next(record for record in exported["records"] if record["id"] == "Manual")
+        assert entry["citation-key"] == "Manual"
+        assert entry["title"] == "<i>DNA</i> café & 50%"
+        assert not {"DOI", "URL", "abstract", "publisher"}.intersection(entry)
+        assert response.headers["cache-control"] == "private, no-store"
         assert (await client.get(item_path)).json()["metadata"] == work
     finally:
         await client.aclose()
@@ -63,8 +66,17 @@ async def test_export_preferences_apply_across_http_entry_points(
     "file_format,options",
     [
         ("csl-json", {"excluded_fields": ["id"]}),
-        ("ris", {"excluded_fields": ["AB"]}),
-        ("bibtex", {"encoding": "invalid"}),
+        ("csl-json", {"excluded_fields": ["year"]}),
+        ("csl-json", {"excluded_fields": ["citation-key"]}),
+        ("csl-json", {"encoding": "unicode"}),
+        ("csl-json", {"preserve_case": True}),
+        ("csl-json", {"sort_direction": "sideways"}),
+        ("commonmeta", {"include_abstract": False}),
+        ("commonmeta", {"doi_policy": "omit"}),
+        ("commonmeta", {"url_policy": "omit_when_doi"}),
+        ("commonmeta", {"excluded_fields": ["title"]}),
+        ("bibtex", {}),
+        ("ris", {}),
     ],
 )
 async def test_invalid_export_preferences_return_http_validation_errors(
@@ -279,30 +291,31 @@ async def test_unsupported_csl_export_returns_a_validation_error(
         await client.aclose()
 
 
-@pytest.mark.parametrize(
-    "bad", ["@article{bad,title=undefinedmacro}", "@article{bad,title={Invalid}"]
-)
 @pytest.mark.parametrize("bad_first", [False, True])
-async def test_bibtex_parse_failure_stages_valid_siblings_over_http(
-    async_db, async_session_factory, tmp_path, monkeypatch, bad, bad_first
+async def test_normalized_parse_failure_stages_valid_siblings_over_http(
+    async_db, async_session_factory, tmp_path, monkeypatch, bad_first
 ):
     client, seed, _ = await authenticated_async_client(
         async_db, async_session_factory, tmp_path, monkeypatch
     )
     base = f"/api/v1/workspaces/{seed.workspace_id}"
-    valid = "@article{good,title={Valid sibling},doi={10.1234/good}}"
-    content = "\n".join([bad, valid] if bad_first else [valid, bad]).encode()
+    valid = {
+        "id": "good",
+        "type": "article-journal",
+        "title": "Valid sibling",
+        "DOI": "10.1234/good",
+    }
+    invalid = {"id": "bad", "type": "article-journal", "author": ["Invalid contributor"]}
+    values = [invalid, valid] if bad_first else [valid, invalid]
     try:
         response = await client.post(
             f"{base}/imports/bibliography",
-            files={
-                "bibliography": (
-                    "records.bib",
-                    content,
-                    "application/x-bibtex",
-                )
+            json={
+                "format": "csl-json",
+                "records": [{"data": value, "row": row} for row, value in enumerate(values, 1)],
+                "diagnostics": [],
+                "source": {"format": "bibtex", "converter": "citation-js", "version": "0.9.0"},
             },
-            data={"file_format": "bibtex"},
         )
         assert response.status_code == 201
         preview = response.json()
@@ -313,16 +326,12 @@ async def test_bibtex_parse_failure_stages_valid_siblings_over_http(
         )
         assert (await client.post(f"{base}/imports/{preview['id']}/commit")).status_code == 200
         assert (await client.post(f"{base}/imports/{preview['id']}/commit")).status_code == 200
-        assert (
-            len(
-                (
-                    await async_db.scalars(
-                        select(Item).where(Item.work["title"].as_string() == "Valid sibling")
-                    )
-                ).all()
+        imported = list(
+            await async_db.scalars(
+                select(Item).where(Item.work["title"].as_string() == "Valid sibling")
             )
-            == 1
         )
+        assert len(imported) == 1
     finally:
         await client.aclose()
 
@@ -359,38 +368,40 @@ async def test_licensed_article_citation_endpoints_remain_supported(
     "path",
     ["bibliography?file_format=csl-json", "bibliography?file_format=csl", "citation/content"],
 )
-async def test_versioned_software_citations_are_explicit_errors(
+async def test_versioned_software_citation_endpoints_preserve_type_version_and_work(
     async_db, async_session_factory, tmp_path, monkeypatch, path
 ):
     client, seed, _ = await authenticated_async_client(
         async_db, async_session_factory, tmp_path, monkeypatch
     )
     base = f"/api/v1/workspaces/{seed.workspace_id}/items"
+    work = {
+        "id": "urn:uuid:00000000-0000-4000-8000-000000000001",
+        "type": "Software",
+        "title": "Software",
+        "version": "1.0",
+    }
     try:
         created = await client.post(
             base,
-            json={
-                "metadata": {
-                    "id": "urn:uuid:00000000-0000-4000-8000-000000000001",
-                    "type": "Software",
-                    "title": "Software",
-                    "version": "1.0",
-                }
-            },
+            json={"metadata": work, "citation_key": "Software2026"},
         )
         assert created.status_code == 201
         response = await client.get(f"{base}/{created.json()['id']}/{path}")
-        assert response.status_code == 422
+        assert response.status_code == 200, response.text
         assert "Software" in response.text
+        if path == "bibliography?file_format=csl-json":
+            record = response.json()["records"][0]
+            assert record["type"] == "software" and record["version"] == "1.0"
+            assert record["id"] == record["citation-key"] == "Software2026"
+        assert (await client.get(f"{base}/{created.json()['id']}")).json()["metadata"] == work
     finally:
         await client.aclose()
 
 
-async def test_bibtex_download_preserves_organization_credit_and_safe_title(
+async def test_csl_export_preserves_organization_credit_and_rich_title(
     async_db, async_session_factory, tmp_path, monkeypatch
 ):
-    import bibtexparser
-
     client, seed, _ = await authenticated_async_client(
         async_db, async_session_factory, tmp_path, monkeypatch
     )
@@ -411,12 +422,12 @@ async def test_bibtex_download_preserves_organization_credit_and_safe_title(
         created = await client.post(base, json={"metadata": work, "citation_key": "safe"})
         assert created.status_code == 201
         item_path = f"{base}/{created.json()['id']}"
-        response = await client.get(f"{item_path}/bibliography?file_format=bibtex")
+        response = await client.get(f"{item_path}/bibliography?file_format=csl-json")
         assert response.status_code == 200
-        entry = bibtexparser.loads(response.text).entries[0]
-        assert entry["ID"] == "safe"
-        assert entry["author"] == "{Research and Development Corp.}"
-        assert entry["title"] == r"A \textit{50\%} improvement in R\&D costs"
+        entry = response.json()["records"][0]
+        assert entry["id"] == entry["citation-key"] == "safe"
+        assert entry["author"] == [{"literal": "Research and Development Corp."}]
+        assert entry["title"] == work["title"]
         assert (await client.get(item_path)).json()["metadata"] == work
     finally:
         await client.aclose()

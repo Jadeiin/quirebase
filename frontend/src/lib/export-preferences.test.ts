@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	bibliographyExportParameters,
+	bibliographyWriterOptions,
 	defaultExportPreferences,
 	exportPreferencesKey,
 	readExportPreferences,
@@ -55,6 +56,41 @@ describe('export preference storage', () => {
 		expect(readExportPreferences('reader')).toEqual(defaultExportPreferences);
 	});
 
+	it.each(['published', 'publication'] as const)(
+		'persists %s sorting in the current preference schema and sends descending export parameters',
+		(sortBy) => {
+			const preferences = structuredClone(defaultExportPreferences);
+			preferences.citation.sortBy = sortBy;
+			preferences.citation.sortDirection = 'desc';
+			writeExportPreferences('reader', preferences, 'workspace-a');
+			expect(exportPreferencesKey('reader')).toBe('quirebase:export-preferences:v1:account:reader');
+			expect(JSON.parse(localStorage.getItem(exportPreferencesKey('reader'))!)).toMatchObject({
+				schemaVersion: 1,
+				citation: { sortBy, sortDirection: 'desc' }
+			});
+			const stored = readExportPreferences('reader', 'workspace-a');
+			expect(stored.citation).toMatchObject({ sortBy, sortDirection: 'desc' });
+			expect(readExportPreferences('reader', 'workspace-b').citation).toMatchObject({
+				sortBy,
+				sortDirection: 'desc'
+			});
+			for (const format of ['bibtex', 'biblatex', 'ris', 'csl-json', 'commonmeta']) {
+				expect(bibliographyExportParameters(stored.citation, format)).toMatchObject({
+					sort_by: sortBy,
+					sort_direction: 'desc'
+				});
+			}
+		}
+	);
+
+	it('does not interpret the removed year sort value as a current sorting option', () => {
+		localStorage.setItem(
+			exportPreferencesKey('reader'),
+			JSON.stringify({ schemaVersion: 1, citation: { sortBy: 'year' }, document: {} })
+		);
+		expect(readExportPreferences('reader').citation.sortBy).toBe('input');
+	});
+
 	it('falls back to defaults when localStorage cannot be read', () => {
 		vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
 			throw new DOMException('blocked', 'SecurityError');
@@ -85,7 +121,7 @@ describe('export preference storage', () => {
 		expect(readExportPreferences('reader')).toEqual(defaultExportPreferences);
 	});
 
-	it('sends format-specific preferences without filtering complete Commonmeta snapshots', () => {
+	it('keeps canonical content options separate from local file formatting', () => {
 		const citation = {
 			...defaultExportPreferences.citation,
 			preserveCase: true,
@@ -93,41 +129,53 @@ describe('export preference storage', () => {
 			doiPolicy: 'omit' as const,
 			urlPolicy: 'omit_when_doi' as const,
 			excludedFields: 'abstract, publisher\nURL',
+			bibtexExcludedFields: 'note, keywords',
 			sortBy: 'author' as const,
-			includeAbstract: false
+			sortDirection: 'desc' as const,
+			includeAbstract: false,
+			prettyPrint: false,
+			lineEnding: 'crlf' as const
 		};
-		expect(bibliographyExportParameters(citation, 'bibtex')).toMatchObject({
-			preserve_case: true,
+		for (const format of ['bibtex', 'biblatex', 'ris', 'endnote', 'csl-json']) {
+			expect(bibliographyExportParameters(citation, format)).toMatchObject({
+				file_format: 'csl-json',
+				doi_policy: 'omit',
+				url_policy: 'omit_when_doi',
+				excluded_fields: ['abstract', 'publisher', 'URL'],
+				sort_by: 'author',
+				sort_direction: 'desc',
+				include_abstract: false
+			});
+			expect(bibliographyExportParameters(citation, format)).not.toHaveProperty('encoding');
+			expect(bibliographyExportParameters(citation, format)).not.toHaveProperty('preserve_case');
+		}
+		expect(bibliographyWriterOptions(citation, 'biblatex')).toMatchObject({
+			format: 'biblatex',
 			encoding: 'latex',
-			doi_policy: 'omit',
-			url_policy: 'omit_when_doi',
-			excluded_fields: ['abstract', 'publisher', 'URL'],
-			sort_by: 'author',
-			include_abstract: false
+			preserveCase: true,
+			bibtexExcludedFields: ['note', 'keywords'],
+			lineEnding: 'crlf'
 		});
-		expect(bibliographyExportParameters(citation, 'csl-json')).toMatchObject({
-			preserve_case: false,
-			encoding: 'unicode',
-			doi_policy: 'omit',
-			excluded_fields: ['abstract', 'publisher', 'URL']
+		expect(bibliographyWriterOptions(citation, 'ris')).toEqual({
+			format: 'ris',
+			lineEnding: 'crlf'
 		});
-		expect(bibliographyExportParameters(citation, 'ris')).toMatchObject({
-			preserve_case: false,
-			encoding: 'unicode',
-			excluded_fields: undefined,
-			doi_policy: 'omit'
+		expect(bibliographyWriterOptions(citation, 'csl-json')).toEqual({
+			format: 'csl-json',
+			prettyPrint: false,
+			lineEnding: 'crlf'
 		});
 		expect(bibliographyExportParameters(citation, 'csl')).toMatchObject({
+			file_format: 'csl',
 			sort_by: 'input',
-			excluded_fields: undefined
+			sort_direction: 'asc'
 		});
 		expect(bibliographyExportParameters(citation, 'commonmeta')).toMatchObject({
+			file_format: 'commonmeta',
 			include_abstract: true,
-			excluded_fields: undefined,
+			excluded_fields: [],
 			doi_policy: 'include',
-			url_policy: 'include',
-			preserve_case: false,
-			encoding: 'unicode'
+			url_policy: 'include'
 		});
 	});
 

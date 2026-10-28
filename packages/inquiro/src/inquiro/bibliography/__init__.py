@@ -12,9 +12,7 @@ from inquiro.bibliography.engine import (
     work_to_csl_json,
 )
 from inquiro.bibliography.formats import (
-    BIBLIOGRAPHY_EXTENSIONS,
-    BIBLIOGRAPHY_MEDIA_TYPES,
-    SUPPORTED_FORMATS,
+    BIBLIOGRAPHY_FORMATS,
     detect_bibliography_format,
     export_bibliography_records,
     parse_bibliography_records,
@@ -43,10 +41,8 @@ from inquiro.bibliography.styles import (
 )
 
 __all__ = [
-    "BIBLIOGRAPHY_EXTENSIONS",
-    "BIBLIOGRAPHY_MEDIA_TYPES",
+    "BIBLIOGRAPHY_FORMATS",
     "DEFAULT_CITATION_KEY_FORMULA",
-    "SUPPORTED_FORMATS",
     "BibliographyExportOptions",
     "CitationKeyFormulaError",
     "CitationStyleOption",

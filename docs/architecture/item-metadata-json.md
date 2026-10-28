@@ -1,7 +1,7 @@
 # Item Work, identifiers and queries
 
 `Item.work` stores a Commonmeta v1.0 Work JSON object. `commonmeta-schema==1.0.1` is the schema
-source; `commonmeta-py==0.309` is the conversion implementation. The Work is validated as the
+source; `commonmeta-py==0.311` is the conversion implementation. The Work is validated as the
 schema's Work definition, rather than its broader entity root. Python models are generated with
 `datamodel-code-generator==0.83.0`; strict fields, enums, nested variants, extra-property rejection
 and the official validator preserve constraints that code generation cannot express alone.
@@ -64,7 +64,7 @@ ancestors; expanded state survives language changes. Overview shares the editorâ
 deduplicates affiliation names only for display and includes Container details. PDF URL input uses a
 Skeleton Combobox with
 unique HTTP(S) candidates from Work.files and supports manually entered URLs. Item bibliography
-actions expose CSL citation, BibTeX, RIS, CSL-JSON and Commonmeta, matching Account defaults.
+actions expose the same [13 export formats](bibliography-export.md) as Library and Account defaults.
 Switching Item identity resets the PDF URL and search drafts, including cached-page navigation.
 Publication Date retains partial dates, calendar/keyboard editing and full
 timestamps. DOM text inputs omit schema `pattern` attributes
@@ -113,8 +113,9 @@ DOI comparison folds ASCII letters, preserving non-ASCII distinctions, without r
 stored Work.
 Malformed PMID/PMCID resolver strings do not contribute comparison keys and remain stored verbatim.
 Resolver URI paths are percent-decoded once for comparison; plain DOI identifiers retain
-literal percent sequences. BibTeX, RIS and CSL DOI fields use the raw comparison spelling,
-separately from the encoded resolver URI. Temporary reader guards preserve non-ASCII case and
+literal percent sequences. CSL DOI fields use the raw comparison spelling, separately from the
+encoded resolver URI; local writers receive that CSL value and apply their own serialization.
+Temporary reader guards preserve non-ASCII case and
 the existing parser's longer DOI prefixes through pinned upstream conversion. Provider-built
 DOI Work IDs also percent-encode the resolver path while retaining raw source identifiers.
 
@@ -149,12 +150,12 @@ input work.
 A Contributor's `type` selects its active Person or Organization for names, affiliations,
 Citation Keys, Provider credit matching, search, facets and typeahead. Both entity snapshots can
 remain in a valid Work after a type change, and persistence and Commonmeta export preserve them.
-Other-format writers receive a temporary validated copy with the inactive entity removed because
+The CSL writer receives a temporary validated copy with the inactive entity removed because
 the pinned upstream name writers otherwise prefer Person data regardless of `type`. That copy
 never replaces the stored Work or the lossless export value.
 For name-only people, the snapshot uses upstream name parsing to populate writer-facing
-name parts; mononyms remain a single name. BibTeX/RIS also project given-name-only people into
-their single-name slot. CSL retains a supplied given-only name as `given`. Library author
+name parts; mononyms remain a single name. CSL retains a supplied given-only name as `given`;
+local writers receive that structured CSL projection. Library author
 suggestions and facets expose a name without a family component once, with an absent first name,
 and exact author filters use that same projection.
 
@@ -162,16 +163,18 @@ and exact author filters use that same projection.
 
 | Direction | Supported scope and limitations |
 | --- | --- |
-| Commonmeta import/export | Each Work is validated and preserved, including nested funding, relations and multiple identifiers. Exports are arrays of Work snapshots, preserving duplicate Items. These arrays are not deduplicated entity registries. |
-| BibTeX import | Multiple entries are split by upstream bibtexparser and individually converted by commonmeta-py. Upstream macro expressions expand per record so undefined or cyclic macros receive individual diagnostics without discarding valid siblings. Grammar events also diagnose malformed declarations that the tolerant parser would otherwise skip as implicit comments, preserving logical record numbers; explicit comments and strings inside fields remain excluded. Opaque Citation Keys become UUID URIs on temporary reader input; the original Citation Key is retained separately, and explicit DOI/URL fields still supply Work identity. Before Commonmeta serialization, original grouped text is normalized with the existing rich-text converter, preserving supported formatting, escaped printable symbols and inline math. Brace-aware contributor splitting preserves protected literal Organization names and Author/Editor roles, while upstream utilities handle person names. Original BibTeX name groups are parsed before text conversion; three-part `von Last, Jr, First` names retain structured parts and suffix facts in the full name for citation/export roundtrips. Custom/unsupported fields receive format-limit diagnostics. |
-| RIS import | Multiple records and the standard TI/T1 title aliases are supported. Conflicting title aliases, continuation lines and values containing hyphens receive explicit errors: the pinned tokenizer truncates hyphenated values. Records with KW, A2 or ED are also rejected because the reader emits invalid subjects or loses editors. Other valid records in the batch remain importable. |
-| CSL-JSON import | Validated with the upstream bundled CSL schema before conversion, with its contributor utility preserving separate editor roles. Explicit DOI takes priority over a local record key. Opaque and numeric local keys become UUID URIs on a temporary input; they are never inferred as bibliographic identifiers. Date ranges retain only shared year/month components; cross-year ranges omit the publication date. Magazine, newspaper and software input are rejected because the pinned mappings change their meaning. Malformed rows and upstream shape failures receive per-record diagnostics; valid siblings remain importable. |
-| BibTeX/RIS export | Upstream writers own field mapping. BibTeX uses the upstream entry dictionary before serialization, then the existing rich-text converter to project HTML and escape TeX-special text, including unbalanced literal braces. Organization authors retain an inner literal-name group, preserving commas and `and`; Person credits retain their structured names. Unicode and inline math are retained. Editor-bearing Works and authors without usable names are rejected with a format error. Secondary identifiers and fields absent from those formats are not lossless; use Commonmeta. |
-| CSL-JSON/citations | Upstream conversion and name utilities, then citeproc-py for custom/builtin styles. Author/Editor roles are projected separately because the upstream writer attributes all credits as authors. The writer's unsupported `copyright` property is omitted; Work/Commonmeta retains the complete license. Final projections must pass the upstream bundled CSL schema; unsupported Work types such as ProceedingsArticle produce a validation error instead of invalid CSL. Versioned Software receives an explicit format error because the pinned writer silently changes it into a book. CSL-JSON exports use the disambiguated Citation Keys as record IDs so Items sharing a Work ID remain independently addressable in CSL consumers. Rich text follows upstream CSL output. |
+| Commonmeta import/export | Each Work is validated and preserved, including nested funding, relations and multiple identifiers. Export envelopes contain arrays of Work snapshots, preserving duplicate Items; local serialization writes the array. Content trimming is rejected. These arrays are not deduplicated entity registries and do not package Item UUIDs, Citation Keys or Documents. |
+| Local bibliography files | The Web UI and CLI share Citation.js conversion before submitting normalized CSL-JSON. BibTeX/BibLaTeX, Bib.TXT, RIS, EndNote Tagged, BibJSON, CFF, Hayagriva, Refer, RefWorks, YAML and Zenodo JSON use local input plugins. The browser runs conversion in a Worker with bounded input. Raw BibTeX/RIS readers and their repair paths are removed from Python. Source record positions, converter provenance, Citation Keys and conversion diagnostics remain outside Work. See the [input contract](bibliography-import.md). |
+| CSL-JSON import | Validated with the upstream bundled CSL schema before conversion. Explicit literal names remain Organizations; name particles and suffixes retain their content in Commonmeta's structured/full name fields. Author and Editor roles stay separate. Explicit DOI takes priority over a local source ID; opaque and numeric keys become temporary UUID URIs rather than bibliographic identifiers. Date ranges retain only shared year/month components; cross-year ranges omit the publication date. Software input preserves type and version. Magazine/newspaper input remains rejected because the pinned reader changes it to Preprint. Malformed rows and upstream shape failures receive per-record diagnostics while valid siblings remain importable. |
+| Local bibliography output | Browser Workers and a shared CLI serialize the server's CSL-JSON export envelope using Citation.js native mappings. BibTeX, BibLaTeX, Bib.TXT, RIS, EndNote Tagged, Refer, RefWorks, Hayagriva, CSL YAML and CFF complement styled CSL and the two JSON formats. Python text writers and their exclusive repairs are removed. Rich text, name/date structures and field/type losses receive diagnostics where measured. Editor-bearing Works are supported; CFF is restricted to one Software/Dataset with a title and author. See the [export contract](bibliography-export.md) for controls, limits and plugin restrictions. |
+| CSL-JSON/citations | Upstream conversion and name utilities, then citeproc-py for custom/builtin styles. Author/Editor roles are projected separately because the upstream writer attributes all credits as authors. The writer's unsupported `copyright` property is omitted; Work/Commonmeta retains the complete license. Final projections must pass the upstream bundled CSL schema; unsupported Work types such as ProceedingsArticle produce a validation error instead of invalid CSL. A precise temporary correction preserves Software type and version when the pinned writer would otherwise emit a book. CSL-JSON exports set both `id` and `citation-key` to the disambiguated output key so Items sharing a Work ID remain independently addressable. Rich text follows upstream CSL output. |
 
-RIS projects display fields to single-line plaintext on temporary writer input, including
-contributor names, Container values, Publisher names and subjects. DOI and URL values and the
-stored Work remain unchanged.
+Local tagged-format writers project display fields to plaintext on owned CSL copies; DOI/URL
+values bypass that projection. They do not change the stored Work or the server's neutral
+export envelope.
+Individual writers reject Citation Keys or identifier values they cannot represent safely without
+changing them; neutral JSON/CSL YAML can retain keys containing spaces. BibTeX-family DOI/URL
+serialization preserves literal characters rather than applying display-text TeX escaping.
 
 Citation rendering copies CSL values through the existing restricted rich-text converter before
 citeproc receives them. All display strings, including nested names, retain only `i`, `b`, `sup`
@@ -179,18 +182,27 @@ and `sub` without attributes for HTML, or become plaintext for text output. Scri
 and active markup are removed at this boundary, while the Work and interchange snapshots remain
 unchanged. This is Inquiro's rendering safety policy, not a temporary dependency workaround.
 
-Export preferences operate on temporary writer projections. BibTeX supports safe Unicode text
-or LaTeX character commands and optional title case protection. DOI/URL policies apply to
-BibTeX, RIS, CSL-JSON and rendered CSL bibliographies. `omit_when_doi` checks the original Work's
-valid DOI even when DOI output is omitted. Native field exclusions apply only to BibTeX and
-CSL-JSON, case-insensitively, with required identity/type fields protected. Sorting supports
-input order, Citation Key, first author, year and title; record/key pairs remain attached.
-Rendered CSL follows the style's sorting, and Commonmeta always preserves the full Work.
+Export preferences divide server source policy from local serialization. Library applies
+abstract/DOI/URL policies and official CSL field exclusions before a local writer runs;
+`omit_when_doi` checks the original Work's valid DOI even when DOI output is omitted. Required
+`id`, `type` and `citation-key` cannot be excluded. Local BibTeX-family controls separately
+select Unicode/LaTeX encoding, title case protection, native field exclusions, indentation and
+field order. Sorting supports `input`, `citation_key`, `title`, `published`, `publication` and
+`author`, with stable ascending/descending order after key allocation and missing values last
+in both directions. Publication Date compares the complete available calendar date without
+inventing missing precision; timestamps on the same date tie. Publication uses `container.title`.
+Author selects the first named Author, falling back to the first named Editor; its active Person
+uses family name, complete name, then given name, while an Organization uses its literal name.
+Title, publication and author retain the table's case-sensitive binary ordering of original
+values. Rendered CSL follows the style's sorting.
+Commonmeta always preserves the full Work and rejects content-trimming requests. The three
+bibliography APIs return JSON envelopes; they no longer serialize BibTeX/RIS on the server.
 
-BibLaTeX, EndNote Tagged, arbitrary `custom_fields`, journal abbreviation preferences and
-custom-field/identifier export switches are removed.
-The UI exposes only supported formats and options. Known CLI failures remain structured JSON
-on stderr; lookup/search retain bounded transport, credentials, aliases and exit codes.
+Arbitrary `custom_fields`, journal abbreviation preferences and custom-field/identifier export
+switches remain unavailable. The UI exposes only supported format capabilities. Browser
+preferences retain version v1. The JS export CLI consumes a server export envelope; the Python
+lookup/search CLI exports only Candidate Record JSON, CSL-JSON or Commonmeta and retains bounded
+transport, credentials, aliases and exit codes. Known CLI failures use structured JSON on stderr.
 
 Crossref, DataCite and OpenAlex use commonmeta-py's readers directly with `no_network=True` over
 explicitly fetched payloads. Crossref's optional link MIME field is supplied as absent when
@@ -247,19 +259,23 @@ category arrays are not repeated in the HTTP response.
 
 Temporary reader normalization and semantic guards for the pinned conversion defects live in
 Inquiro's private `_commonmeta_adapters.py`, outside Provider adapters and Library policy.
-Compensation sites use `UPSTREAM(commonmeta-py 0.309)` comments describing the pinned defect.
+Compensation sites use `UPSTREAM(commonmeta-py 0.311)` comments describing the pinned defect.
 These markers also cover existing role, name, license and source-input repairs. They distinguish
 dependency workarounds from Library business rules and normal boundary validation; upgrading
 commonmeta requires checking the marked regressions before removing their corresponding repairs.
-[Independent upstream reproducers and a proposed patch](../upstream/commonmeta-py-0.309/README.md)
+[The 0.311 upgrade audit](../upstream/commonmeta-py-0.311/README.md) records each workaround,
+independent reproducers and the removal of the overbroad CSL software input restriction.
+The remaining conversion defects are still reproduced in 0.311.
+[Historical independent reproducers and a proposed patch](../upstream/commonmeta-py-0.309/README.md)
 cover the identified RIS/CSL defects without importing either application package. The patch
 is a review artifact and is not applied to the installed dependency. Each guard can be removed
-when a tested dependency release preserves that behavior; no parallel format converter is maintained.
+when a tested dependency release preserves that behavior. Local raw-file parsing and serialization
+remain in the shared Citation.js adapter rather than a duplicate Python converter.
 
 The POC and golden tests exercise multiple records, Unicode credits, organizations, affiliations,
 rich titles, Preprint/Dataset types, editor roles, DOI-less Works, multiple IDs and hidden fields.
-The pinned readers/writers are the reason for explicit restrictions rather than a parallel
-conversion engine. commonmeta-py brings its upstream transitive dependencies, including its
+The pinned CSL reader/writer and Citation.js plugin behavior determine explicit conversion
+restrictions. commonmeta-py brings its upstream transitive dependencies, including its
 publishing/PDF libraries; this installation cost is accepted for replacing local conversion.
 `commonmeta-ts` currently supplies identifier utilities, without a Work editor/conversion API;
 frontend therefore consumes the same backend schema and generated contract.

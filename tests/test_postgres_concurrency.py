@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 from advanced_alchemy.types import FileObject
+from import_helpers import bibliography_import
 from item_helpers import contributor, work_identifier
 from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
@@ -2411,8 +2412,13 @@ async def test_concurrent_import_confirmation_and_response_loss_replay(
             db,
             owner,
             workspace_id,
-            b"@article{a, title={Alphaconfirm}}\n@article{b, title={Betaconfirm}}",
-            "bibtex",
+            bibliography_import(
+                [
+                    {"id": key, "type": "article-journal", "title": title}
+                    for key, title in [("a", "Alphaconfirm"), ("b", "Betaconfirm")]
+                ],
+                "csl-json",
+            ),
         )
         records = batch.records
         errors = batch.errors

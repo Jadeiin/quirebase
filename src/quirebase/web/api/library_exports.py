@@ -1,32 +1,38 @@
 from __future__ import annotations
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from fastapi.responses import Response, StreamingResponse
 
 from quirebase.library import (
+    BibliographyExport,
     download_selected_item_documents,
     export_accessible_bibliography,
     export_selected_bibliography,
 )
-from quirebase.web.api.citations import BIBLIOGRAPHY_CONTENT_TYPES
 from quirebase.web.api.dependencies import ApiUser, Database
-from quirebase.web.api.export_schemas import BibliographyExportRequest, DocumentArchiveRequest
+from quirebase.web.api.export_schemas import (
+    BibliographyExportQuery,
+    BibliographyExportRequest,
+    DocumentArchiveRequest,
+)
 from quirebase.web.responses import content_disposition
 
 router = APIRouter(tags=["Library exports"])
 
 
-@router.post(
-    "/items/bibliography",
-    response_class=Response,
-    responses={200: {"content": BIBLIOGRAPHY_CONTENT_TYPES}},
-)
+@router.post("/items/bibliography", response_model=BibliographyExport)
 async def export_item_selection(
-    workspace_id: UUID, data: BibliographyExportRequest, user: ApiUser, db: Database
-) -> Response:
-    contents, media_type, filename = await export_selected_bibliography(
+    workspace_id: UUID,
+    data: BibliographyExportRequest,
+    user: ApiUser,
+    db: Database,
+    response: Response,
+) -> BibliographyExport:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await export_selected_bibliography(
         db,
         user,
         workspace_id,
@@ -34,14 +40,6 @@ async def export_item_selection(
         data.file_format,
         style_key=data.style,
         options=data.to_options(),
-    )
-    return Response(
-        contents,
-        media_type=f"{media_type}; charset=utf-8",
-        headers={
-            "Content-Disposition": content_disposition(filename),
-            "Cache-Control": "private, no-store",
-        },
     )
 
 
@@ -74,22 +72,20 @@ async def download_item_selection(
     )
 
 
-@router.get(
-    "/bibliography",
-    response_class=Response,
-    responses={200: {"content": BIBLIOGRAPHY_CONTENT_TYPES}},
-)
+@router.get("/bibliography", response_model=BibliographyExport)
 async def export_library_bibliography(
-    workspace_id: UUID, user: ApiUser, db: Database, file_format: str, style: str = "apa"
-) -> Response:
-    contents, media_type, filename = await export_accessible_bibliography(
-        db, user, workspace_id, file_format, style_key=style
-    )
-    return Response(
-        contents,
-        media_type=f"{media_type}; charset=utf-8",
-        headers={
-            "Content-Disposition": content_disposition(filename),
-            "Cache-Control": "private, no-store",
-        },
+    workspace_id: UUID,
+    user: ApiUser,
+    db: Database,
+    response: Response,
+    data: Annotated[BibliographyExportQuery, Query()],
+) -> BibliographyExport:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await export_accessible_bibliography(
+        db,
+        user,
+        workspace_id,
+        data.file_format,
+        style_key=data.style,
+        options=data.to_options(),
     )

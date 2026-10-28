@@ -112,50 +112,8 @@ async def test_http_behavioral_contract(async_db, async_session_factory, tmp_pat
 
 
 @pytest.mark.anyio
-async def test_oversized_bibliography_upload_returns_payload_too_large(
+async def test_oversized_normalized_bibliography_returns_payload_too_large(
     async_db, async_session_factory, tmp_path, monkeypatch
-):
-    client, item, _revision = await authenticated_async_client(
-        async_db, async_session_factory, tmp_path, monkeypatch
-    )
-    workspace_base = f"/api/v1/workspaces/{item.workspace_id}"
-    try:
-        response = await client.post(
-            f"{workspace_base}/imports/bibliography",
-            data={"file_format": "bibtex"},
-            files={
-                "bibliography": (
-                    "oversized.bib",
-                    b"x" * (5 * 1024 * 1024 + 1),
-                    "application/x-bibtex",
-                )
-            },
-        )
-
-        assert response.status_code == 413
-        assert response.json() == {
-            "code": "content_too_large",
-            "message": "bibliography files are limited to 5 MiB",
-        }
-    finally:
-        await client.aclose()
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize(
-    ("contents", "expected_format"),
-    [
-        (b"@article{x,title={Detected record}}", "bibtex"),
-        (b"TY  - JOUR\r\nTI  - Detected record\r\nER  -", "ris"),
-        (b'[{"id":"local-key","type":"book","title":"Detected record"}]', "csl-json"),
-        (
-            b'[{"id":"urn:uuid:test","type":"Book","title":"Detected record"},null]',
-            "commonmeta",
-        ),
-    ],
-)
-async def test_bibliography_upload_auto_detects_without_a_format_parameter(
-    async_db, async_session_factory, tmp_path, monkeypatch, contents, expected_format
 ):
     client, item, _revision = await authenticated_async_client(
         async_db, async_session_factory, tmp_path, monkeypatch
@@ -163,15 +121,73 @@ async def test_bibliography_upload_auto_detects_without_a_format_parameter(
     try:
         response = await client.post(
             f"/api/v1/workspaces/{item.workspace_id}/imports/bibliography",
-            files={"bibliography": ("pasted-bibliography.txt", contents, "text/plain")},
+            json={
+                "format": "commonmeta",
+                "records": [{"data": {"description": "x" * (10 * 1024 * 1024)}, "row": 1}],
+                "diagnostics": [],
+                "source": {"format": "commonmeta", "converter": "test", "version": "1"},
+            },
+        )
+        assert response.status_code == 413
+        assert response.json() == {
+            "code": "content_too_large",
+            "message": "normalized bibliography imports are limited to 10 MiB",
+        }
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("file_format", ["csl-json", "commonmeta"])
+async def test_normalized_bibliography_requires_explicit_format_and_preserves_source(
+    async_db, async_session_factory, tmp_path, monkeypatch, file_format
+):
+    client, item, _revision = await authenticated_async_client(
+        async_db, async_session_factory, tmp_path, monkeypatch
+    )
+    metadata = {
+        "id": "urn:uuid:test",
+        "type": "Book" if file_format == "commonmeta" else "book",
+        "title": "Normalized record",
+    }
+    try:
+        response = await client.post(
+            f"/api/v1/workspaces/{item.workspace_id}/imports/bibliography",
+            json={
+                "format": file_format,
+                "records": [
+                    {
+                        "data": metadata,
+                        "row": 3,
+                        "citation_key": "StableKey",
+                        "source_id": "original-id",
+                    }
+                ],
+                "diagnostics": [
+                    {
+                        "row": 2,
+                        "severity": "error",
+                        "code": "parser_failure",
+                        "message": "Malformed source record",
+                    }
+                ],
+                "source": {
+                    "format": "biblatex",
+                    "converter": "citation-js",
+                    "version": "0.9.0",
+                    "filename": "references.bib",
+                },
+            },
         )
         assert response.status_code == 201, response.text
         preview = response.json()
-        assert preview["file_format"] == expected_format
-        assert len(preview["records"]) == 1
-        assert preview["records"][0]["metadata"]["title"] == "Detected record"
-        if expected_format == "commonmeta":
-            assert preview["errors"][0]["row"] == 2
+        assert preview["file_format"] == file_format
+        record = preview["records"][0]
+        assert record["metadata"]["title"] == "Normalized record"
+        assert record["row"] == 3 and record["citation_key"] == "StableKey"
+        assert record["source_id"] == "original-id"
+        assert record["bibliography_source"]["filename"] == "references.bib"
+        assert preview["errors"][0]["row"] == 2
     finally:
         await client.aclose()
 

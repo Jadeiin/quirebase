@@ -7,6 +7,7 @@ import { defineConfig } from 'vitest/config';
 const apiOrigin = process.env.QUIREBASE_DEV_API_ORIGIN ?? 'http://127.0.0.1:9060';
 
 export default defineConfig({
+	worker: { format: 'es' },
 	plugins: [
 		tailwindcss(),
 		sveltekit({

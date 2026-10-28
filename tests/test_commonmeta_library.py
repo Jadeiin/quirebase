@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from import_helpers import bibliography_import
 from sqlalchemy import event, func, select, update
 from workspace_helpers import fixture_workspace_id, provision_initial_workspace
 
@@ -280,15 +282,12 @@ async def test_openalex_pubmed_urls_suggest_the_same_duplicates_as_bare_identifi
 async def test_malformed_identifier_urls_do_not_block_creation_or_import_confirmation(
     persistence_db, kind
 ):
-    import json
 
     db = persistence_db
     actor, workspace_id = await owner(db)
     value = work(identifiers=[{"identifier_type": kind, "identifier": "https://[bad"}])
     created = await create_item(db, actor, workspace_id, value)
-    preview = await stage_import_batch(
-        db, actor, workspace_id, json.dumps(value).encode(), "commonmeta"
-    )
+    preview = await stage_import_batch(db, actor, workspace_id, bibliography_import(value))
     assert len(preview.records) == 1 and not preview.errors
     imported = await commit_import_batch(db, actor, workspace_id, preview.id)
     assert len(imported) == 1
@@ -311,7 +310,9 @@ async def test_csl_reimport_keeps_unicode_doi_duplicates_distinct_from_lowercase
     ]
     originals = [await create_item(db, actor, workspace_id, value) for value in values]
     content = export_bibliography_records(values[:1], "csl-json", citation_keys=["unicode"])
-    preview = await stage_import_batch(db, actor, workspace_id, content.encode(), "csl-json")
+    preview = await stage_import_batch(
+        db, actor, workspace_id, bibliography_import(json.loads(content), "csl-json")
+    )
     assert len(preview.records) == 1, preview.errors
     imported = await commit_import_batch(db, actor, workspace_id, preview.id)
     groups = await find_duplicates(db, actor, workspace_id, "identifier")
@@ -409,8 +410,13 @@ async def test_import_duplicates_keep_both_records_and_confirmation_is_idempoten
         db,
         actor,
         workspace_id,
-        b"@article{first,title={First},doi={10.1234/shared}}\n@article{second,title={Second},doi={10.1234/shared}}",
-        "bibtex",
+        bibliography_import(
+            [
+                {"id": key, "type": "article-journal", "title": title, "DOI": "10.1234/shared"}
+                for key, title in [("first", "First"), ("second", "Second")]
+            ],
+            "csl-json",
+        ),
     )
     assert len(batch.records) == 2
     assert all(
@@ -816,7 +822,7 @@ async def test_provider_merge_does_not_append_already_represented_ambiguous_cred
         await db.commit()
 
 
-async def test_bibtex_export_reimport_preserves_protected_names_title_and_key_on_commit(
+async def test_csl_export_reimport_preserves_protected_names_title_and_key_on_commit(
     persistence_db,
 ):
     from inquiro.bibliography import export_bibliography_records
@@ -829,8 +835,13 @@ async def test_bibtex_export_reimport_preserves_protected_names_title_and_key_on
         "roles": ["Author"],
     }
     metadata = work("A <i>great</i> result", type="JournalArticle", contributors=[credit])
-    content = export_bibliography_records([metadata], "bibtex", citation_keys=["smith2024"])
-    preview = await stage_import_batch(db, actor, workspace_id, content.encode(), "bibtex")
+    content = export_bibliography_records([metadata], "csl-json", citation_keys=["smith2024"])
+    preview = await stage_import_batch(
+        db,
+        actor,
+        workspace_id,
+        bibliography_import(json.loads(content), "csl-json", citation_keys=["smith2024"]),
+    )
     assert len(preview.records) == 1, preview.errors
     assert all(error.severity == "warning" for error in preview.errors)
     ids = await commit_import_batch(db, actor, workspace_id, preview.id)
@@ -843,7 +854,6 @@ async def test_bibtex_export_reimport_preserves_protected_names_title_and_key_on
 
 
 async def test_import_commits_valid_duplicate_alongside_invalid_item(persistence_db):
-    import json
 
     db = persistence_db
     actor, workspace_id = await owner(db)
@@ -853,9 +863,7 @@ async def test_import_commits_valid_duplicate_alongside_invalid_item(persistence
         existing | {"title": "Valid duplicate"},
         {"id": f"urn:uuid:{uuid4()}", "type": "Dataset"},
     ]
-    preview = await stage_import_batch(
-        db, actor, workspace_id, json.dumps(values).encode(), "commonmeta"
-    )
+    preview = await stage_import_batch(db, actor, workspace_id, bibliography_import(values))
     assert len(preview.records) == 1
     assert any(error.row == 2 and error.code == "invalid_item" for error in preview.errors)
     assert len(preview.errors) == 1
@@ -882,13 +890,12 @@ async def test_typed_work_is_revalidated_before_persistence(persistence_db):
 
 @pytest.mark.parametrize("invalid", [{"author": ["Jane Smith"]}, {"issued": "2024"}])
 async def test_malformed_csl_import_keeps_valid_siblings_and_commit_replay(persistence_db, invalid):
-    import json
 
     db = persistence_db
     actor, workspace_id = await owner(db)
     valid = {"id": "https://doi.org/10.1234/valid", "type": "article-journal", "title": "Valid"}
     preview = await stage_import_batch(
-        db, actor, workspace_id, json.dumps([valid | invalid, valid]).encode(), "csl-json"
+        db, actor, workspace_id, bibliography_import([valid | invalid, valid], "csl-json")
     )
     assert len(preview.records) == 1
     assert [(error.row, error.code) for error in preview.errors if error.severity == "error"] == [
@@ -900,17 +907,27 @@ async def test_malformed_csl_import_keeps_valid_siblings_and_commit_replay(persi
     assert await commit_import_batch(db, actor, workspace_id, preview.id) == ids
 
 
-async def test_ris_conversion_losses_are_diagnosed_before_staging(persistence_db):
+async def test_conversion_diagnostics_keep_original_rows_and_valid_siblings(persistence_db):
+    from dataclasses import replace
+
+    from quirebase.library import BibliographyImportDiagnostic
+
     db = persistence_db
     actor, workspace_id = await owner(db)
-    content = b"TY  - JOUR\nT1  - State-of-the-art\nDO  - 10.1000/foo-bar\nER  - \nTY  - JOUR\nTI  - Valid alias title\nDO  - 10.1000/valid\nER  - "
-    preview = await stage_import_batch(db, actor, workspace_id, content, "ris")
+    value = bibliography_import([work("Valid title")])
+    value = replace(
+        value,
+        records=(replace(value.records[0], row=2),),
+        diagnostics=(BibliographyImportDiagnostic("Invalid source syntax", "error", row=1),),
+    )
+    preview = await stage_import_batch(db, actor, workspace_id, value)
     assert len(preview.records) == 1
-    assert preview.records[0].metadata.title == "Valid alias title"
-    assert any(error.row == 1 and error.code == "invalid_record" for error in preview.errors)
+    assert preview.records[0].row == 2
+    assert [(error.row, error.message) for error in preview.errors] == [
+        (1, "Invalid source syntax")
+    ]
     ids = await commit_import_batch(db, actor, workspace_id, preview.id)
-    assert len(ids) == 1
-    assert (await db.get(Item, ids[0])).work["title"] == "Valid alias title"
+    assert (await db.get(Item, ids[0])).work["title"] == "Valid title"
 
 
 @pytest.mark.parametrize("person", [{"given_name": "Ada"}, {"name": "Ada"}])
@@ -1086,8 +1103,15 @@ async def test_import_previews_do_not_read_stored_items(persistence_db, monkeypa
                 db,
                 actor,
                 workspace_id,
-                b"@article{x,title={Research},doi={10.1234/shared}}",
-                "bibtex",
+                bibliography_import(
+                    {
+                        "id": "x",
+                        "type": "article-journal",
+                        "title": "Research",
+                        "DOI": "10.1234/shared",
+                    },
+                    "csl-json",
+                ),
             )
             assert len(preview.records) == 1
             assert all(

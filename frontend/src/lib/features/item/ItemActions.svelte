@@ -17,13 +17,19 @@
 	import LoadingState from '#lib/design/LoadingState.svelte';
 	import { domainLabel } from '#lib/domain-labels.js';
 	import {
-		bibliographyExportParameters,
-		bibliographyFilename,
 		bibliographyFormats,
 		defaultExportPreferences,
 		readExportPreferences,
 		type ExportPreferences
 	} from '#lib/export-preferences.js';
+	import {
+		downloadBibliographyExport,
+		prepareBibliographyExport
+	} from '#lib/bibliography/download.js';
+	import {
+		BibliographyExportError,
+		type ExportDiagnostic
+	} from '#lib/bibliography/export-types.js';
 	import { itemFilesQuery, itemMetadataSourcesQuery } from '#lib/features/item/queries.js';
 	import { invalidateLibrary, invalidateProject } from '#lib/query/invalidation.js';
 	import { t } from '#lib/i18n.js';
@@ -48,6 +54,7 @@
 	let busy = $state(false);
 	let error = $state('');
 	let notice = $state('');
+	let exportDiagnostics = $state<ExportDiagnostic[]>([]);
 	let format = $state<ExportPreferences['citation']['format']>('csl');
 	let preferences = $state<ExportPreferences>(structuredClone(defaultExportPreferences));
 	let doiProvider = $state('auto');
@@ -100,11 +107,8 @@
 		deleteArmed = false;
 		error = '';
 		notice = '';
+		exportDiagnostics = [];
 		open = true;
-	}
-
-	function bibliographyParameters() {
-		return bibliographyExportParameters(preferences.citation, format);
 	}
 
 	function archiveFilename() {
@@ -126,6 +130,7 @@
 		busy = true;
 		error = '';
 		notice = '';
+		exportDiagnostics = [];
 		try {
 			await operation();
 			notice = success;
@@ -136,35 +141,37 @@
 				error = $t('This Item changed. Latest state was loaded; review it and explicitly retry.');
 				return;
 			}
-			error = apiErrorMessage(reason, $t('Item action failed'));
+			error =
+				reason instanceof BibliographyExportError
+					? reason.message
+					: apiErrorMessage(reason, $t('Item action failed'));
 		} finally {
 			busy = false;
 		}
 	}
 
 	function downloadBibliography() {
-		void action(
-			() =>
-				workspaceContext.api.downloadGet(
-					'/workspaces/{workspace_id}/items/{item_id}/bibliography',
-					{
-						params: { path: { item_id: itemId }, query: bibliographyParameters() }
-					},
-					{ suggestedName: bibliographyFilename(format) }
-				),
-			$t('Bibliography downloaded')
-		);
+		void action(async () => {
+			const result = await downloadBibliographyExport(
+				workspaceContext.api,
+				{ itemId },
+				preferences.citation,
+				format
+			);
+			exportDiagnostics = result.diagnostics;
+		}, $t('Bibliography downloaded'));
 	}
 
 	function copyBibliography() {
 		void action(async () => {
-			const content = await workspaceContext.api.text(
-				'/workspaces/{workspace_id}/items/{item_id}/bibliography/content',
-				{
-					params: { path: { item_id: itemId }, query: bibliographyParameters() }
-				}
+			const result = await prepareBibliographyExport(
+				workspaceContext.api,
+				{ itemId },
+				preferences.citation,
+				format
 			);
-			await navigator.clipboard.writeText(content);
+			await navigator.clipboard.writeText(result.text);
+			exportDiagnostics = result.diagnostics;
 		}, $t('Copied to clipboard'));
 	}
 
@@ -366,6 +373,16 @@
 					<div class="overflow-auto p-5">
 						{#if error}<Notice variant="error">{error}</Notice>{/if}
 						{#if notice}<Notice variant="success">{notice}</Notice>{/if}
+						{#if exportDiagnostics.length}<Notice variant="warning">
+								<strong>{$t('Export diagnostics')}</strong>
+								<ul class="mb-0">
+									{#each exportDiagnostics as diagnostic (diagnostic)}<li>
+											{diagnostic.row
+												? $t('Row {row}', { row: String(diagnostic.row) }) + ': '
+												: ''}{diagnostic.message}
+										</li>{/each}
+								</ul>
+							</Notice>{/if}
 						<Tabs.Content value="citation">
 							{#if open && section === 'citation'}
 								<div class="grid grid-cols-1 gap-3">

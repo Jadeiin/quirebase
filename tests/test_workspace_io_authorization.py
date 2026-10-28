@@ -61,7 +61,9 @@ async def test_workspace_bibliography_export_requires_membership(async_db):
     )
     await async_db.commit()
     with pytest.raises(WorkspaceMembershipRequired):
-        await export_accessible_bibliography(async_db, outsider, workspace_id, file_format="bibtex")
+        await export_accessible_bibliography(
+            async_db, outsider, workspace_id, file_format="csl-json"
+        )
 
 
 @pytest.mark.anyio

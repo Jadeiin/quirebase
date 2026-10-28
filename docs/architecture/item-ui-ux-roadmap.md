@@ -83,8 +83,8 @@ graph TD
 | 层级 | 场景 | 导出对象 | 核心选项 | 输出形态 | 负责模块 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **层级 1：PDF 阅读器** | `/pdf/<id>` | 当前打开的单一 File Revision | • 是否包含标注（高亮与下划线） | 单个 PDF 文件（即时流式下载） | `documents` |
-| **层级 2：条目工作台** | `/item/<id>` | 单个 Item 的完整工作台 | • **引用**：格式、CSL 样式、摘要/期刊缩写/标题大小写保护<br>• **文件**：勾选 Revision、附件、标注 | 剪贴板文本 / `.bib` / `.ris` / 单条目 ZIP 归档 | `discovery` (引用)<br>`documents` (文件归档) |
-| **层级 3：文献库总览** | `/library` | 批量选中的多个 Items | • **批量引用**：合并导出<br>• **批量文件**：主 PDF、附件、标注 | 批量引用文本/文件 / 批量 ZIP 归档 | `discovery` (引用)<br>`library.bulk_items` + `documents` (批量归档) |
+| **层级 2：条目工作台** | `/item/<id>` | 单个 Item 的完整工作台 | • **引用**：格式、CSL 样式、摘要/期刊缩写/标题大小写保护<br>• **文件**：勾选 Revision、附件、标注 | 剪贴板文本 / `.bib` / `.ris` / 单条目 ZIP 归档 | [文献导出归属](bibliography-export.md)<br>`documents` (文件归档) |
+| **层级 3：文献库总览** | `/library` | 批量选中的多个 Items | • **批量引用**：合并导出<br>• **批量文件**：主 PDF、附件、标注 | 批量引用文本/文件 / 批量 ZIP 归档 | [文献导出归属](bibliography-export.md)<br>`library.bulk_items` + `documents` (批量归档) |
 
 ### 一个 Export Options 模型
 
@@ -118,10 +118,9 @@ graph TD
 HTML。样式缺失、CSL 无效或 citeproc 额外依赖未安装时，导出接口返回可操作错误，
 不得回退到硬编码样式。
 
-建议的深模块接口：`list_citation_styles(query, scope)`、
-`render_export(items, ExportOptions)`、`copy_export(items, ExportOptions)`。
-Web 只负责表单解析和响应格式；样式解析、BibTeX 选项和媒体类型留在
-`discovery`/其导出实现内。
+当前归属见[模块契约](modules.md)与[文献导出契约](bibliography-export.md)：Library 负责
+授权、样式选择和导出来源策略，Inquiro 负责标准 Work/CSL 转换与渲染；Web UI Worker 与
+命令行适配器共享 Citation.js 序列化，负责本地 writer 选项和最终文件格式。
 
 ## 下划线标注（Underline Annotation）能力
 

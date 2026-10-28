@@ -8,7 +8,11 @@ import sys
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Protocol, Self, TextIO
 
-from inquiro.bibliography import BibliographyExportOptions, export_bibliography_records
+from inquiro.bibliography import (
+    BIBLIOGRAPHY_FORMATS,
+    BibliographyExportOptions,
+    export_bibliography_records,
+)
 from inquiro.models import (
     CandidateNotFound,
     CandidatePage,
@@ -46,26 +50,16 @@ class RuntimeFactory(Protocol):
     def __call__(self, config: ProviderConfig) -> Runtime: ...
 
 
-OUTPUT_FORMATS = ("json", "bibtex", "ris", "csl-json", "commonmeta")
-
-
 def _add_output_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--format",
-        choices=OUTPUT_FORMATS,
+        choices=("json", *BIBLIOGRAPHY_FORMATS),
         default="json",
         dest="output_format",
         help="Output format (default: json).",
     )
     command.add_argument(
         "--omit-abstract", action="store_true", help="Omit abstracts from bibliography output."
-    )
-    command.add_argument("--preserve-case", action="store_true", help="Protect BibTeX title case.")
-    command.add_argument(
-        "--encoding",
-        choices=("unicode", "latex"),
-        default="unicode",
-        help="BibTeX character representation; output bytes remain UTF-8.",
     )
     command.add_argument("--doi-policy", choices=("include", "omit"), default="include")
     command.add_argument(
@@ -76,19 +70,21 @@ def _add_output_options(command: argparse.ArgumentParser) -> None:
         action="append",
         default=[],
         dest="excluded_fields",
-        help="Exclude a native BibTeX/CSL-JSON field; repeat for multiple fields.",
+        help="Exclude a CSL field; repeat for multiple fields.",
     )
     command.add_argument(
         "--sort-by",
-        choices=("input", "citation_key", "author", "year", "title"),
+        choices=("input", "citation_key", "title", "published", "publication", "author"),
         default="input",
         help="Bibliography record order.",
     )
+    command.add_argument("--sort-direction", choices=("asc", "desc"), default="asc")
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="inquiro", description="Look up, discover, and export scholarly Candidate Records."
+        prog="inquiro",
+        description="Look up, discover, and export scholarly Candidate Records.",
     )
     parser.add_argument(
         "--timeout",
@@ -182,12 +178,11 @@ def _write_result(result: CandidateRecord | CandidatePage, args: argparse.Namesp
     candidates = (result,) if isinstance(result, CandidateRecord) else result.results
     options = BibliographyExportOptions(
         include_abstract=not args.omit_abstract,
-        preserve_case=args.preserve_case,
-        encoding=args.encoding,
         doi_policy=args.doi_policy,
         url_policy=args.url_policy,
         excluded_fields=tuple(args.excluded_fields),
         sort_by=args.sort_by,
+        sort_direction=args.sort_direction,
     )
     sys.stdout.write(
         export_bibliography_records(

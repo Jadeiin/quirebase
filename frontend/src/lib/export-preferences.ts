@@ -1,16 +1,35 @@
 import { msg } from '#lib/i18n.js';
+import {
+	bibliographyExportFormats,
+	type ExportCapabilities,
+	type ExportFormat,
+	type ExportWriterOptions
+} from '#lib/bibliography/export-types.js';
 
-export const bibliographyFormats = [
-	{ value: 'csl', label: msg('CSL citation'), extension: 'txt', importable: false },
-	{ value: 'bibtex', label: msg('BibTeX'), extension: 'bib', importable: true },
-	{ value: 'ris', label: msg('RIS'), extension: 'ris', importable: true },
-	{ value: 'csl-json', label: msg('CSL-JSON'), extension: 'json', importable: true },
-	{ value: 'commonmeta', label: msg('Commonmeta'), extension: 'json', importable: true }
-] as const;
+const formatLabels = {
+	csl: msg('CSL citation'),
+	bibtex: msg('BibTeX'),
+	biblatex: msg('BibLaTeX'),
+	bibtxt: msg('Bib.TXT'),
+	ris: msg('RIS'),
+	'csl-json': msg('CSL-JSON'),
+	commonmeta: msg('Commonmeta'),
+	cff: msg('CFF'),
+	endnote: msg('EndNote tagged (.enw)'),
+	hayagriva: msg('Hayagriva'),
+	refer: msg('Refer / BibIX'),
+	refworks: msg('RefWorks'),
+	yaml: msg('YAML')
+};
+export const bibliographyFormats = bibliographyExportFormats.map((format) => ({
+	...format,
+	capabilities: format.capabilities as ExportCapabilities,
+	label: formatLabels[format.value]
+}));
 
 export type ExportPreferences = {
 	citation: {
-		format: (typeof bibliographyFormats)[number]['value'];
+		format: ExportFormat;
 		style: string;
 		includeAbstract: boolean;
 		preserveCase: boolean;
@@ -18,9 +37,15 @@ export type ExportPreferences = {
 		doiPolicy: 'include' | 'omit';
 		urlPolicy: 'include' | 'omit' | 'omit_when_doi';
 		excludedFields: string;
-		sortBy: 'input' | 'citation_key' | 'author' | 'year' | 'title';
+		sortBy: 'input' | 'citation_key' | 'author' | 'published' | 'publication' | 'title';
+		sortDirection: 'asc' | 'desc';
 		citationKeyFormula: string;
 		citationKeyForceAscii: boolean;
+		prettyPrint: boolean;
+		lineEnding: 'lf' | 'crlf';
+		bibtexExcludedFields: string;
+		indent: 'tab' | 'two-spaces' | 'four-spaces';
+		fieldOrder: 'source' | 'alphabetical';
 	};
 	document: { includeAnnotations: boolean; includeSupplements: boolean };
 };
@@ -36,8 +61,14 @@ export const defaultExportPreferences: ExportPreferences = {
 		urlPolicy: 'include',
 		excludedFields: '',
 		sortBy: 'input',
+		sortDirection: 'asc',
 		citationKeyFormula: 'auth.capitalize + year + shorttitle(1).capitalize',
-		citationKeyForceAscii: true
+		citationKeyForceAscii: true,
+		prettyPrint: true,
+		lineEnding: 'lf',
+		bibtexExcludedFields: '',
+		indent: 'two-spaces',
+		fieldOrder: 'source'
 	},
 	document: { includeAnnotations: false, includeSupplements: false }
 };
@@ -105,12 +136,31 @@ export function readExportPreferences(userId: string, workspaceId = ''): ExportP
 		preferences.citation.excludedFields =
 			stringValue(citation.excludedFields, 8192) ?? preferences.citation.excludedFields;
 		preferences.citation.sortBy =
-			enumValue(citation.sortBy, ['input', 'citation_key', 'author', 'year', 'title']) ??
-			preferences.citation.sortBy;
+			enumValue(citation.sortBy, [
+				'input',
+				'citation_key',
+				'author',
+				'published',
+				'publication',
+				'title'
+			]) ?? preferences.citation.sortBy;
+		preferences.citation.sortDirection =
+			enumValue(citation.sortDirection, ['asc', 'desc']) ?? preferences.citation.sortDirection;
 		preferences.citation.citationKeyFormula =
 			stringValue(citation.citationKeyFormula, 1000) ?? preferences.citation.citationKeyFormula;
 		preferences.citation.citationKeyForceAscii =
 			booleanValue(citation.citationKeyForceAscii) ?? preferences.citation.citationKeyForceAscii;
+		preferences.citation.prettyPrint =
+			booleanValue(citation.prettyPrint) ?? preferences.citation.prettyPrint;
+		preferences.citation.lineEnding =
+			enumValue(citation.lineEnding, ['lf', 'crlf']) ?? preferences.citation.lineEnding;
+		preferences.citation.bibtexExcludedFields =
+			stringValue(citation.bibtexExcludedFields, 8192) ?? preferences.citation.bibtexExcludedFields;
+		preferences.citation.indent =
+			enumValue(citation.indent, ['tab', 'two-spaces', 'four-spaces']) ??
+			preferences.citation.indent;
+		preferences.citation.fieldOrder =
+			enumValue(citation.fieldOrder, ['source', 'alphabetical']) ?? preferences.citation.fieldOrder;
 		preferences.document.includeAnnotations =
 			booleanValue(parsed.document.includeAnnotations) ?? preferences.document.includeAnnotations;
 		preferences.document.includeSupplements =
@@ -125,23 +175,41 @@ export function bibliographyExportParameters(
 	citation: ExportPreferences['citation'],
 	format: string
 ) {
-	const bibtex = format === 'bibtex';
-	const structured = bibtex || format === 'csl-json';
-	const citationOutput = ['bibtex', 'ris', 'csl-json', 'csl'].includes(format);
+	const native = format === 'commonmeta';
 	return {
-		file_format: format,
+		file_format: (native ? 'commonmeta' : format === 'csl' ? 'csl' : 'csl-json') as
+			'commonmeta' | 'csl' | 'csl-json',
 		style: citation.style,
-		include_abstract: format === 'commonmeta' || citation.includeAbstract,
+		include_abstract: native || citation.includeAbstract,
 		sort_by: format === 'csl' ? 'input' : citation.sortBy,
+		sort_direction:
+			format === 'csl' || citation.sortBy === 'input' ? 'asc' : citation.sortDirection,
 		citation_key_formula: citation.citationKeyFormula,
 		citation_key_force_ascii: citation.citationKeyForceAscii,
-		preserve_case: bibtex && citation.preserveCase,
-		encoding: bibtex ? citation.encoding : 'unicode',
-		doi_policy: citationOutput ? citation.doiPolicy : 'include',
-		url_policy: citationOutput ? citation.urlPolicy : 'include',
-		excluded_fields: structured
-			? citation.excludedFields.split(/[,\s]+/).filter(Boolean)
-			: undefined
+		doi_policy: native ? 'include' : citation.doiPolicy,
+		url_policy: native ? 'include' : citation.urlPolicy,
+		excluded_fields: native ? [] : citation.excludedFields.split(/[,\s]+/).filter(Boolean)
+	};
+}
+
+export function bibliographyWriterOptions(
+	citation: ExportPreferences['citation'],
+	format: string
+): ExportWriterOptions {
+	const choice = bibliographyExportFormats.find((choice) => choice.value === format);
+	if (!choice) throw new Error('Unknown bibliography output format');
+	const supports: ExportCapabilities = choice.capabilities;
+	return {
+		format: choice.value,
+		...(supports.encoding ? { encoding: citation.encoding } : {}),
+		...(supports.preserveCase ? { preserveCase: citation.preserveCase } : {}),
+		...(supports.prettyPrint ? { prettyPrint: citation.prettyPrint } : {}),
+		...(supports.lineEnding ? { lineEnding: citation.lineEnding } : {}),
+		...(supports.bibtexExcludedFields
+			? { bibtexExcludedFields: citation.bibtexExcludedFields.split(/[,\s]+/).filter(Boolean) }
+			: {}),
+		...(supports.indent ? { indent: citation.indent } : {}),
+		...(supports.fieldOrder ? { fieldOrder: citation.fieldOrder } : {})
 	};
 }
 

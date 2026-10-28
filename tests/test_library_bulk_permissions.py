@@ -616,7 +616,7 @@ async def test_bulk_export_rejects_inaccessible_items(
 
     response = await client.post(
         f"/api/v1/workspaces/{item.workspace_id}/items/bibliography",
-        json=json_payload({"file_format": "bibtex", "item_ids": [private_item.id]}),
+        json=json_payload({"file_format": "csl-json", "item_ids": [private_item.id]}),
     )
 
     assert response.status_code == 422

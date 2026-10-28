@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
+from import_helpers import bibliography_import
 from inquiro.bibliography import builtin_style_xml
 from item_helpers import (
     contributor,
@@ -526,12 +527,23 @@ async def test_import_batch_embeds_record_local_contributors_and_preserves_repla
     from quirebase.library import commit_import_batch, stage_import_batch
 
     workspace_id = fixture_workspace_id(persistence_actor)
-    contents = "\n".join(
-        f"@article{{entry{index}, title={{Batch item {index}}}, author={{Shared, Author and Writer{index}, Name}}, editor={{SHARED, AUTHOR}}, year={{2026}}, doi={{10.1000/{index}}}}}"
+    contents = [
+        {
+            "id": f"entry{index}",
+            "type": "article-journal",
+            "title": f"Batch item {index}",
+            "author": [
+                {"family": "Shared", "given": "Author"},
+                {"family": f"Writer{index}", "given": "Name"},
+            ],
+            "editor": [{"family": "SHARED", "given": "AUTHOR"}],
+            "issued": {"date-parts": [[2026]]},
+            "DOI": f"10.1000/{index}",
+        }
         for index in range(size)
-    ).encode()
+    ]
     batch = await stage_import_batch(
-        persistence_db, persistence_actor, workspace_id, contents, "bibtex"
+        persistence_db, persistence_actor, workspace_id, bibliography_import(contents, "csl-json")
     )
     records = batch.records
     errors = batch.errors

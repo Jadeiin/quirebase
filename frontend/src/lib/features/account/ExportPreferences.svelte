@@ -33,11 +33,16 @@
 	let ready = $state(false);
 	let saved = $state(false);
 	let savedTimer: number | undefined;
-	type PreferenceSection = 'csl' | 'bibtex' | 'bibliography' | 'documents';
+	type PreferenceSection = 'csl' | 'bibliography' | 'documents';
 	let section = $state<PreferenceSection>('csl');
 	function formatSection(format: string): PreferenceSection {
-		return format === 'csl' ? 'csl' : format === 'bibtex' ? 'bibtex' : 'bibliography';
+		return format === 'csl' ? 'csl' : 'bibliography';
 	}
+	const selectedFormat = $derived(
+		bibliographyFormats.find((format) => format.value === preferences.citation.format)!
+	);
+	const nativeCommonmeta = $derived(preferences.citation.format === 'commonmeta');
+	const styledCitation = $derived(preferences.citation.format === 'csl');
 	const workspaces = createInfiniteQuery(() => workspaceOptionsQuery());
 	const styles = createQuery(() =>
 		exportCitationStylesQuery(workspaceId, styleQuery, preferences.citation.style)
@@ -131,39 +136,136 @@
 	>
 		<h3>{$t('Bibliography file options')}</h3>
 		<label
-			>{$t('Output sorting')}<select class="select" bind:value={preferences.citation.sortBy}
+			>{$t('Output sorting')}<select
+				class="select"
+				bind:value={preferences.citation.sortBy}
+				disabled={styledCitation}
 				><option value="input">{$t('Library order')}</option><option value="citation_key"
 					>{$t('Citation key')}</option
-				><option value="year">{$t('Year')}</option><option value="title">{$t('Title')}</option
-				><option value="author">{$t('Author')}</option></select
+				><option value="published">{$t('Publication date')}</option><option value="publication"
+					>{$t('Publication')}</option
+				><option value="title">{$t('Title')}</option><option value="author">{$t('Author')}</option
+				></select
 			></label
 		>
 		<label
-			>{$t('DOI policy')}<select class="select" bind:value={preferences.citation.doiPolicy}
+			>{$t('Sort direction')}<select
+				class="select"
+				bind:value={preferences.citation.sortDirection}
+				disabled={styledCitation || preferences.citation.sortBy === 'input'}
+			>
+				<option value="asc">{$t('Ascending')}</option><option value="desc"
+					>{$t('Descending')}</option
+				>
+			</select></label
+		>
+		<label
+			>{$t('DOI policy')}<select
+				class="select"
+				bind:value={preferences.citation.doiPolicy}
+				disabled={nativeCommonmeta}
 				><option value="include">{$t('Include')}</option><option value="omit">{$t('Omit')}</option
 				></select
 			></label
 		>
 		<label
-			>{$t('URL policy')}<select class="select" bind:value={preferences.citation.urlPolicy}
+			>{$t('URL policy')}<select
+				class="select"
+				bind:value={preferences.citation.urlPolicy}
+				disabled={nativeCommonmeta}
 				><option value="include">{$t('Include')}</option><option value="omit">{$t('Omit')}</option
 				><option value="omit_when_doi">{$t('Omit when a DOI exists')}</option></select
 			></label
 		>
 		<p class="text-sm text-surface-600-400">
-			{$t('DOI and URL preferences apply to BibTeX, RIS and CSL exports.')}
+			{$t(
+				'Content options apply before conversion to each output format. Commonmeta retains the complete Work; Citation Styles control rendered sorting.'
+			)}
 		</p>
-		{#if section === 'bibtex' || preferences.citation.format === 'csl-json'}
+		<label
+			>{$t('Excluded CSL fields')}<input
+				class="input"
+				bind:value={preferences.citation.excludedFields}
+				maxlength="8192"
+				disabled={nativeCommonmeta}
+			/></label
+		>
+		<p class="text-sm text-surface-600-400">
+			{$t(
+				'Use comma-separated CSL-JSON field names for all converted formats, such as abstract, keyword, or publisher. Identity, type, and Citation Key fields are required.'
+			)}
+		</p>
+		{#if selectedFormat.capabilities.encoding}
 			<label
-				>{$t('Excluded fields')}<input
+				>{$t('BibTeX character representation')}<select
+					class="select"
+					bind:value={preferences.citation.encoding}
+				>
+					<option value="unicode">{$t('Unicode text')}</option><option value="latex"
+						>{$t('LaTeX character commands')}</option
+					>
+				</select></label
+			>
+		{/if}
+		{#if selectedFormat.capabilities.preserveCase}
+			<label class="flex items-center gap-2"
+				><input type="checkbox" bind:checked={preferences.citation.preserveCase} />{$t(
+					'Preserve BibTeX title case'
+				)}</label
+			>
+		{/if}
+		{#if selectedFormat.capabilities.bibtexExcludedFields}
+			<label
+				>{$t('Excluded BibTeX fields')}<input
 					class="input"
-					bind:value={preferences.citation.excludedFields}
+					bind:value={preferences.citation.bibtexExcludedFields}
 					maxlength="8192"
 				/></label
 			>
 			<p class="text-sm text-surface-600-400">
 				{$t(
-					'Use comma-separated native field names. Field exclusions apply only to BibTeX and CSL-JSON; identity and type fields are required.'
+					'Additional native BibTeX/BibLaTeX field names to omit after conversion. Entry type and Citation Key cannot be excluded.'
+				)}
+			</p>
+		{/if}
+		{#if selectedFormat.capabilities.prettyPrint}
+			<label class="flex items-center gap-2"
+				><input type="checkbox" bind:checked={preferences.citation.prettyPrint} />{$t(
+					'Pretty-print JSON'
+				)}</label
+			>
+		{/if}
+		{#if selectedFormat.capabilities.indent}
+			<label
+				>{$t('Indentation')}<select class="select" bind:value={preferences.citation.indent}>
+					<option value="tab">{$t('Tab')}</option><option value="two-spaces"
+						>{$t('Two spaces')}</option
+					><option value="four-spaces">{$t('Four spaces')}</option>
+				</select></label
+			>
+		{/if}
+		{#if selectedFormat.capabilities.fieldOrder}
+			<label
+				>{$t('Field order')}<select class="select" bind:value={preferences.citation.fieldOrder}>
+					<option value="source">{$t('Converter order')}</option><option value="alphabetical"
+						>{$t('Alphabetical')}</option
+					>
+				</select></label
+			>
+		{/if}
+		{#if selectedFormat.capabilities.lineEnding}
+			<label
+				>{$t('Line endings')}<select class="select" bind:value={preferences.citation.lineEnding}>
+					<option value="lf">{$t('LF (Unix)')}</option><option value="crlf"
+						>{$t('CRLF (Windows)')}</option
+					>
+				</select></label
+			>
+		{/if}
+		{#if preferences.citation.format === 'cff'}
+			<p class="text-sm text-surface-600-400">
+				{$t(
+					'CFF export requires exactly one Software or Dataset record. Choose another format for mixed selections.'
 				)}
 			</p>
 		{/if}
@@ -210,7 +312,7 @@
 	>
 		<Tabs.List class="max-w-full overflow-x-auto" aria-label={$t('Export preference sections')}>
 			<Tabs.Indicator class="bg-primary-700-300" />
-			{#each [['csl', 'CSL'], ['bibtex', 'BibTeX'], ['bibliography', $t('Bibliography file options')], ['documents', $t('Document downloads')]] as [value, label] (value)}
+			{#each [['csl', 'CSL'], ['bibliography', $t('Bibliography file options')], ['documents', $t('Document downloads')]] as [value, label] (value)}
 				<Tabs.Trigger {value} class="whitespace-nowrap data-selected:text-primary-800-200"
 					>{label}</Tabs.Trigger
 				>
@@ -276,25 +378,9 @@
 					onclick={() => void workspaces.fetchNextPage()}>{$t('Load more workspaces')}</Button
 				>{/if}
 		</Tabs.Content>
-		<Tabs.Content value="bibtex">
+		<Tabs.Content value="bibliography">
 			<div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-				<div class="grid grid-cols-1 content-start gap-4">
-					<label
-						>{$t('BibTeX character representation')}<select
-							class="select"
-							bind:value={preferences.citation.encoding}
-							><option value="unicode">{$t('Unicode text')}</option><option value="latex"
-								>{$t('LaTeX character commands')}</option
-							></select
-						></label
-					>
-					<label class="flex items-center gap-2"
-						><input type="checkbox" bind:checked={preferences.citation.preserveCase} />{$t(
-							'Preserve BibTeX title case'
-						)}</label
-					>
-					{@render bibliographyOptions()}
-				</div>
+				{@render bibliographyOptions()}
 				<section
 					class="grid grid-cols-1 content-start gap-3 rounded-lg border border-surface-300-700 p-3"
 				>
@@ -325,7 +411,6 @@
 				</section>
 			</div>
 		</Tabs.Content>
-		<Tabs.Content value="bibliography">{@render bibliographyOptions()}</Tabs.Content>
 		<Tabs.Content value="documents"
 			><section class="grid grid-cols-1 content-start gap-3">
 				<h3>{$t('Document download options')}</h3>

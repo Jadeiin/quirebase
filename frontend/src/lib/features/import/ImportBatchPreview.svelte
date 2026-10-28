@@ -107,6 +107,7 @@
 		/>
 	{/if}
 	{#each records as record (record)}
+		{@const filename = record.source?.original_name ?? record.bibliography_source?.filename}
 		<ItemRow>
 			<strong><RichText html={text(record.metadata.title) || $t('Untitled')} /></strong>
 			<span class="text-surface-600-400">
@@ -115,10 +116,16 @@
 					.map(contributorName)
 					.join('; ') || text(record.metadata.id)}</span
 			>
-			{#if record.source}<span
-					class="flex min-w-0 items-center gap-1.5 text-sm text-surface-600-400"
-					><Icon name="file" size={14} /><span class="truncate" title={record.source.original_name}
-						>{record.source.original_name}</span
+			{#if record.row || record.citation_key}
+				<div class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-surface-600-400">
+					{#if record.row}<span>{$t('Row {row}', { row: String(record.row) })}</span>{/if}
+					{#if record.citation_key}<span
+							>{$t('Citation key')}: <code>{record.citation_key}</code></span
+						>{/if}
+				</div>
+			{/if}
+			{#if filename}<span class="flex min-w-0 items-center gap-1.5 text-sm text-surface-600-400"
+					><Icon name="file" size={14} /><span class="truncate" title={filename}>{filename}</span
 					></span
 				>{/if}
 		</ItemRow>

@@ -9,10 +9,6 @@ from inquiro.bibliography import detect_bibliography_format, parse_bibliography_
 @pytest.mark.parametrize(
     ("content", "expected"),
     [
-        ("\ufeff \n@article{x,title={Research}}", "bibtex"),
-        ("% Exported references\n@article{x,title={Research}}", "bibtex"),
-        ("@string{journal = {Journal}}\n@article{x,title={Research}}", "bibtex"),
-        ("TY  - JOUR\r\nTI  - Research\r\nER  -", "ris"),
         ('{"id":"x","type":"article-journal","title":"Research"}', "csl-json"),
         ('[{"type":"book","title":"Research"}]', "csl-json"),
         ('{"id":"song-1","type":"song","title":"A song"}', "csl-json"),
@@ -27,6 +23,8 @@ def test_detects_bibliography_syntax(content, expected):
 @pytest.mark.parametrize(
     "content",
     [
+        "@article{x,title={Research}}",
+        "TY  - JOUR\nTI  - Research\nER  -",
         "[]",
         "{}",
         '"text"',
@@ -88,3 +86,9 @@ def test_detection_preserves_invalid_siblings_for_row_diagnostics():
             "message": "a bibliography record must be a JSON object",
         }
     ]
+
+
+@pytest.mark.parametrize("file_format", ["bibtex", "ris", "auto"])
+def test_original_file_formats_are_not_server_import_formats(file_format):
+    with pytest.raises(ValueError, match="unsupported normalized"):
+        parse_bibliography_records("", file_format)

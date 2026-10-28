@@ -863,7 +863,8 @@ async def test_library_pagination_filters_and_bulk_actions(
             }),
         )
         assert exported.status_code == 200
-        assert "quirebase-export.json" in exported.headers["content-disposition"]
+        assert exported.json()["format"] == "commonmeta"
+        assert exported.json()["content"] is None
         assert "Library paper 00" in exported.text
         assert "This abstract should be optional." in exported.text
         native_checkbox_export = await client.post(

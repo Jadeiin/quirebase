@@ -643,17 +643,19 @@ async def test_item_citation_export_and_project_removal(
         await db.commit()
         workspace_base = f"/api/v1/workspaces/{item.workspace_id}"
         exported = await client.get(
-            f"{workspace_base}/items/{item.id}/bibliography?file_format=bibtex"
+            f"{workspace_base}/items/{item.id}/bibliography?file_format=csl-json"
         )
         assert exported.status_code == 200
         assert item.work.get("title") in exported.text
-        assert "quirebase-export.bib" in exported.headers["content-disposition"]
+        assert exported.json()["format"] == "csl-json"
+        assert exported.json()["content"] is None
         cited = await client.get(
             f"{workspace_base}/items/{item.id}/bibliography?file_format=csl&style=apa"
         )
         assert cited.status_code == 200
         assert item.work.get("title") in cited.text
-        assert "quirebase-citations.txt" in cited.headers["content-disposition"]
+        assert cited.json()["format"] == "csl"
+        assert cited.json()["records"] == []
         plain_download = await client.get(f"{workspace_base}/items/{item.id}/archive")
         assert "Paper-pdfs.zip" in plain_download.headers["content-disposition"]
         annotated_download = await client.get(

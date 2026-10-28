@@ -2078,8 +2078,21 @@ test('Item actions export citations and synchronize upstream metadata', async ({
 	await page.route('**/api/v1/workspaces/workspace-1/items/item-1/bibliography?*', (route) => {
 		exportQuery = new URL(route.request().url()).search;
 		return route.fulfill({
-			body: 'citation',
-			headers: { 'Content-Disposition': 'attachment; filename="item.bib"' }
+			json:
+				new URL(route.request().url()).searchParams.get('file_format') === 'commonmeta'
+					? { format: 'commonmeta', content: null, records: [workspace.metadata] }
+					: {
+							format: 'csl-json',
+							content: null,
+							records: [
+								{
+									id: 'Actionable',
+									'citation-key': 'Actionable',
+									type: 'article-journal',
+									title: 'Actionable'
+								}
+							]
+						}
 		});
 	});
 	let syncBody: Record<string, unknown> | null = null;
@@ -2093,7 +2106,7 @@ test('Item actions export citations and synchronize upstream metadata', async ({
 	await page.getByRole('button', { name: 'Export' }).click();
 	await page.getByLabel('Format').selectOption('bibtex');
 	await page.getByRole('button', { name: 'Download file' }).click();
-	await expect.poll(() => exportQuery).toContain('file_format=bibtex');
+	await expect.poll(() => exportQuery).toContain('file_format=csl-json');
 	for (const format of ['csl-json', 'commonmeta']) {
 		await page.getByLabel('Format').selectOption(format);
 		await page.getByRole('button', { name: 'Download file' }).click();

@@ -1,7 +1,7 @@
 # Export preference storage
 
 The Svelte frontend stores export defaults in `localStorage`, isolated by User ID.
-The storage adapter is `frontend/src/lib/export-preferences.ts`; Account settings writes
+The storage adapter is `frontend/src/lib/export-preferences.ts`; Account settings write
 preferences, while Library and Item export actions read them. A format selected for one
 export does not replace the saved Account defaults.
 
@@ -30,8 +30,14 @@ Its JSON value contains only the current supported options:
     "urlPolicy": "include",
     "excludedFields": "",
     "sortBy": "input",
+    "sortDirection": "asc",
     "citationKeyFormula": "auth.capitalize + year + shorttitle(1).capitalize",
-    "citationKeyForceAscii": true
+    "citationKeyForceAscii": true,
+    "prettyPrint": true,
+    "lineEnding": "lf",
+    "bibtexExcludedFields": "",
+    "indent": "two-spaces",
+    "fieldOrder": "source"
   },
   "document": {
     "includeAnnotations": false,
@@ -40,22 +46,29 @@ Its JSON value contains only the current supported options:
 }
 ```
 
-Supported formats are `csl`, `bibtex`, `ris`, `csl-json` and `commonmeta`. Sort order is
-`input`, `citation_key`, `author`, `year` or `title`. The current alpha design changes v1 directly;
-there are no previous-version readers, field aliases, migration paths or fallback keys.
+Supported formats are `csl`, `bibtex`, `biblatex`, `bibtxt`, `ris`, `endnote`, `refer`, `refworks`,
+`hayagriva`, `yaml`, `cff`, `csl-json` and `commonmeta`. `sortBy` is `input`, `citation_key`,
+`title`, `published`, `publication` or `author`; `sortDirection` is `asc` or `desc`. The current
+alpha design changes v1 directly, without previous-version readers, field aliases, migration
+paths or fallback keys. Invalid stored values use current defaults.
 
-BibTeX supports Unicode text or LaTeX character commands (`encoding: unicode|latex`) and
-title case protection (`preserveCase`). Both representations escape TeX-special text and retain
-inline math; characters without a known LaTeX representation remain Unicode.
-DOI policies are `include|omit`; URL policies are `include|omit|omit_when_doi`. These apply to
-BibTeX, RIS, CSL-JSON and rendered CSL bibliographies. `omit_when_doi` tests the original Work's
-valid DOI, independently of whether the DOI is included in the output.
+The saved citation preferences combine two responsibilities, projected separately at export:
 
-`excludedFields` contains comma- or whitespace-separated native field names. Library and Item
-requests send the resulting list only for BibTeX and CSL-JSON. Exclusions are case-insensitive;
-required identity and type fields cannot be excluded. RIS does not support generic exclusions.
-Rendered CSL bibliographies follow their style's sorting. Commonmeta exports preserve the
-complete Work, including descriptions and identifiers, regardless of presentation preferences.
+- **Server source policy:** abstract/DOI/URL inclusion, official CSL `excludedFields`, record
+  sorting and Citation Key generation. `excludedFields` is comma- or whitespace-separated CSL
+  field text, not native writer fields. The server validates the resulting projection and
+  protects identity/type fields. Rendered CSL follows its style's sorting. For Commonmeta the
+  browser sends complete-content defaults; the server rejects content-trimming requests.
+- **Local writer options:** `encoding`, `preserveCase`, `prettyPrint`, `lineEnding`,
+  `bibtexExcludedFields`, `indent` and `fieldOrder`. The browser sends only options supported by
+  the selected format to the shared local writer. `bibtexExcludedFields` is separate comma- or
+  whitespace-separated native BibTeX-family field text. Encoding and serialization controls are
+  not sent to the export API.
+
+The [bibliography export contract](bibliography-export.md) defines format capabilities, allowed
+option values, sorting semantics, exclusion rules, API envelopes, conversion limits and
+diagnostics. This document records storage ownership and failure handling rather than duplicating
+those conversion rules.
 
 Citation Styles belong to a Workspace. Their preference is stored separately as a raw string:
 
@@ -73,10 +86,10 @@ the corresponding Workspace catalog and resets unavailable styles to `apa`.
 Reads start with a fresh copy of the defaults. The account payload must be an object with
 `schemaVersion: 1` and citation/document objects. Only recognized, correctly typed fields
 are loaded: booleans remain booleans, enumerated values must be supported, Citation Key
-formulas are limited to 1,000 characters, excluded-field text to 8,192 characters and style keys
-to 240 characters. The export API separately limits exclusions to 100 native field names of at
-most 80 characters each. Unknown fields
-are ignored and missing or invalid values use defaults. Reading does not rewrite storage.
+formulas are limited to 1,000 characters, both excluded-field text values to 8,192 characters and
+style keys to 240 characters. Server source options and local writer options are independently
+validated at their respective boundaries under the linked export contract. Unknown fields are
+ignored and missing or invalid values use defaults. Reading does not rewrite storage.
 
 Account settings hydrates before saving changes. Only a successfully validated Citation Key
 formula and ASCII option replace their saved values. Export requests still validate those

@@ -3,7 +3,6 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
-from inquiro.bibliography import parse_bibliography_records
 from item_helpers import contributor
 from workspace_helpers import provision_initial_workspace
 
@@ -50,10 +49,11 @@ async def test_contributors_keep_each_records_spelling_and_literal_punctuation(p
             contributor(family, given),
             contributor("Research; Council"),
         ]
-        content, _, _ = format_standard_export([item], "bibtex")
-        records, errors = parse_bibliography_records(content, "bibtex")
-        assert not any(row["severity"] == "error" for row in errors)
-        assert len(records[0].work["contributors"]) == 2
+        entry = format_standard_export([item], "csl-json").records[0]
+        assert entry["author"] == [
+            {"family": family, "given": given},
+            {"family": "Research; Council"},
+        ]
         snapshots.append(item.work["contributors"])
     assert snapshots[0] is not snapshots[1]
     assert snapshots[0][0] is not snapshots[1][0]
