@@ -10,7 +10,8 @@ Locale is a browser preference managed with `@lingui/detect-locale`.
 [Testing](../TESTING.md#frontend-localization) documents the active workflow.
 
 The Svelte integration was migrated on 2026-10-27; the dated comparison below describes the earlier
-project-local adapter. See the [migration evaluation](2026-10-26-lingui-for-svelte-upstream.md).
+project-local adapter. See the [application contract](../architecture/application-http-boundary.md)
+for the current integration.
 
 The PO requirement decided against Paraglide: the researched official Svelte add-on and storage
 plugin use Inlang Message Format JSON. Supporting PO would require a maintained storage plugin or
