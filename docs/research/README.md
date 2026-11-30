@@ -15,10 +15,9 @@
 | [FastMCP 与 Commonmeta 类型](2026-10-25-fastmcp-commonmeta-types.md) | 保留动态类型转换放宽校验、改写 URI 的具体反例 |
 | [Code Mode 收益评估](2026-10-25-mcp-code-mode-benefits.md) | 保留撤回试验的任务、数据、限制与决策依据，避免重复试验；原实现和脚本已撤回，原始结果 JSON 已外部留存 |
 | [materialize 与 streaming](2026-10-27-storage-materialize-vs-streaming.md) | 核对了全部 PDF 调用点，解释现有路径分工与可测的优化方向 |
-| [依赖注入评估](../modularity-review/2026-10-21/modularity-review.md) | HTTP/MCP 数据库绑定及 ObjectStore 签名配置问题仍存在；仅保留 Markdown 源稿 |
 | [发布待核实项](../release-readiness-2026-10-23.md) | PDFium notices 的最终产物分发尚缺完成证据；旧版本验收数字已移除 |
 
-竞品档案、Paperpile 抓取脚本、PDF 基准脚本与各原始结果 JSON 未纳入公开仓库，另行留存；
+竞品档案、Paperpile 抓取脚本、PDF 基准脚本、模块评审与各原始结果 JSON 未纳入公开仓库，另行留存；
 相关文档内的引用已改为文字标注。
 
 既有调研继续保留：[Advanced Alchemy](advanced-alchemy-next-adoption.md)、
